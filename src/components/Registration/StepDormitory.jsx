@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import "./StepDormitory.css";
-import { API_URL } from "../../config";
+import { chargerDortoirs } from "../../services/api";
 
 // Dortoirs Pépinière (5–11 ans) identifiés par leur CODE, stable côté API (« PEPINIERE-G » / « PEPINIERE-F ») :
 // les libellés (« Pépinière – Garçons/Filles ») ne doivent pas servir à la sélection (bug P-30).
@@ -20,12 +19,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
         setApiError("");
         setError(""); // Clear previous errors
 
-        const response = await axios.get(
-          `${API_URL}/api/v1/registrations/dortoirs`,
-          {
-            params: { sexe: sexe },
-          }
-        );
+        const response = await chargerDortoirs(sexe);
 
 
         let dortoirsData = [];

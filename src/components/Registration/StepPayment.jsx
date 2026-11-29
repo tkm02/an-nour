@@ -1,10 +1,9 @@
 // src/components/Registration/StepPayment.jsx
 import React, { useRef, useState } from "react";
-import axios from "axios";
 import "./StepPayment.css";
 import { uploadToCloudinary } from "../../utils/cloudinaryUpload";
 import { getApiErrorMessage } from "../../utils/apiErrors";
-import { API_URL } from "../../config";
+import { envoyerInscription as envoyerInscriptionApi, verifierRecu } from "../../services/api";
 import { completerInscription, ecrireInscription, inscriptionComplete } from "../../utils/inscription/stockage";
 import {
   construireInscription,
@@ -68,24 +67,10 @@ const StepPayment = ({
 
       setOcrProgress(20);
 
-      const response = await axios.post(
-        `${API_URL}/api/v1/registrations/verify-receipt`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-          params: {
-            expected_amount: totalAmount,
-          },
-          onUploadProgress: (progressEvent) => {
-            const progress = Math.round(
-              (progressEvent.loaded * 80) / progressEvent.total
-            );
-            setOcrProgress(20 + progress);
-          },
-        }
-      );
+      const response = await verifierRecu(formData, totalAmount, (progressEvent) => {
+        const progress = Math.round((progressEvent.loaded * 80) / progressEvent.total);
+        setOcrProgress(20 + progress);
+      });
 
       setOcrProgress(100);
 
@@ -202,11 +187,9 @@ const StepPayment = ({
 
   // Envoi final de l'inscription (aussi utilisé par « Réessayer » : ne relance jamais le paiement Wave)
   const envoyerInscription = (jeton) =>
-    axios.post(
-      `${API_URL}/api/v1/registrations`,
+    envoyerInscriptionApi(
       // Identité, dortoir et santé lus en mémoire ; preuve de paiement lue dans le stockage de l'onglet
-      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo)),
-      { headers: { "Content-Type": "application/json" } }
+      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo))
     );
 
   const handleConfirmPayment = async () => {
