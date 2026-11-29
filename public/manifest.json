@@ -1,6 +1,7 @@
 {
-  "short_name": "AN-NOUR25",
-  "name": "AN-NOUR25 Application",
+  "short_name": "AN-NOUR 8.0",
+  "name": "Séminaire An-Nour 8.0",
+  "lang": "fr",
   "icons": [
     {
       "src": "logo192.png",
