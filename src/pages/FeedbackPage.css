@@ -95,7 +95,6 @@ input[type="range"] {
   height: 6px;
   border-radius: 3px;
   background: #ccfbf1;
-  outline: none;
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
@@ -193,7 +192,6 @@ textarea, input[type="text"] {
 }
 
 textarea:focus, input[type="text"]:focus {
-  outline: none;
   border-color: var(--primary-green);
   background: white;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
@@ -206,7 +204,7 @@ textarea {
 
 /* Submit Button */
 .submit-btn {
-  background: linear-gradient(135deg, var(--primary-green) 0%, var(--secondary-green) 100%);
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   color: white;
   border: none;
   padding: 18px 30px;

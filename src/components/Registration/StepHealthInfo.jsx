@@ -65,10 +65,11 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
       <form onSubmit={handleSubmit}>
         {/* Allergies */}
         <div className="form-group">
-          <label>
+          {/* Libellés reliés aux choix et à la zone de texte (P-28) */}
+          <label id="sante-allergies-titre">
             Allergies <span className="required">*</span>
           </label>
-          <div className="radio-group">
+          <div className="radio-group" role="radiogroup" aria-labelledby="sante-allergies-titre">
             <label className="radio-label">
               <input
                 type="radio"
@@ -99,8 +100,10 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
                 onChange={(e) => modifierSante({ allergie: e.target.value })}
                 placeholder="Décrivez vos allergies (alimentaires, médicamenteuses, etc.)"
                 className="form-textarea"
+                aria-label="Décrivez vos allergies"
+                aria-describedby="sante-allergies-aide"
               />
-              <p className="input-hint">
+              <p className="input-hint" id="sante-allergies-aide">
                 Exemple : Arachides, pénicilline, poussière, etc.
               </p>
             </div>
@@ -109,10 +112,10 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
 
         {/* Antécédents médicaux */}
         <div className="form-group">
-          <label>
+          <label id="sante-antecedents-titre">
             Antécédents médicaux <span className="required">*</span>
           </label>
-          <div className="radio-group">
+          <div className="radio-group" role="radiogroup" aria-labelledby="sante-antecedents-titre">
             <label className="radio-label">
               <input
                 type="radio"
@@ -143,8 +146,10 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
                 onChange={(e) => modifierSante({ antecedentMedical: e.target.value })}
                 placeholder="Décrivez vos antécédents médicaux"
                 className="form-textarea"
+                aria-label="Décrivez vos antécédents médicaux"
+                aria-describedby="sante-antecedents-aide"
               />
-              <p className="input-hint">
+              <p className="input-hint" id="sante-antecedents-aide">
                 Exemple : Asthme, diabète, hypertension, épilepsie, etc.
               </p>
             </div>

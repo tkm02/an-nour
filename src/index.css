@@ -275,6 +275,12 @@ padding: 0 1rem;
 }
 }
 
+/* Focus visible au clavier sur tout le site (P-28) ; variante claire sur fond sombre : .hero, .footer */
+:focus-visible {
+  outline: 3px solid var(--an-teal-700);
+  outline-offset: 2px;
+}
+
 /* Masqué visuellement mais lisible par les lecteurs d'écran et atteignable au clavier (P-25) */
 .visually-hidden {
   position: absolute !important;
@@ -322,7 +328,7 @@ padding: 0 1rem;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%) ;
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   color: white;
   box-shadow: 0 10px 30px rgba(20, 184, 166, 0.3);
 }

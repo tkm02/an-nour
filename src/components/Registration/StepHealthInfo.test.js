@@ -78,3 +78,13 @@ describe("StepHealthInfo — consentement santé (TAF lot 4)", () => {
     expect(screen.getByRole("checkbox")).not.toBeChecked();
   });
 });
+
+describe("StepHealthInfo — libellés associés (P-28)", () => {
+  it("les choix sont des groupes nommés et les zones de texte ont un nom et une aide reliée", () => {
+    render(<Etape initial={{ allergie: "Arachide (fictif)", antecedentMedical: "Asthme (fictif)" }} onNext={jest.fn()} />);
+    expect(screen.getByRole("radiogroup", { name: /^Allergies/ })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: /^Antécédents médicaux/ })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Décrivez vos allergies" })).toHaveAccessibleDescription(/Arachides, pénicilline/);
+    expect(screen.getByRole("textbox", { name: "Décrivez vos antécédents médicaux" })).toHaveAccessibleDescription(/Asthme, diabète/);
+  });
+});

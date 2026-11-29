@@ -1,4 +1,8 @@
 /* ...existing code... */
+.hero :focus-visible {
+  outline-color: var(--an-neutral-0); /* fond sombre (P-28) */
+}
+
 .hero{
   position: relative;
   min-height: 100vh;
