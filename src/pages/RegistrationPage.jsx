@@ -400,8 +400,8 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
       return (
         <div className="rco-formulaire-public reinscription">
           <div className="rco-alerte rco-alerte-info" role="status">
-            <p className="rco-alerte-titre">Les inscriptions sont closes pour cette édition.</p>
-            <p>Merci de votre intérêt. Suivez nos annonces pour la prochaine édition.</p>
+            <p className="rco-alerte-titre">Les inscriptions ne sont pas ouvertes pour le moment.</p>
+            <p>Merci de votre intérêt. Suivez nos annonces pour connaître la date d'ouverture des inscriptions.</p>
           </div>
           <div className="rco-actions">
             <button type="button" className="rco-bouton rco-bouton-secondaire" onClick={() => navigate("/")}>
