@@ -1,0 +1,37 @@
+import * as api from './api';
+import { API_URL } from '../config';
+
+// Caractérisation des appels publics de services/api.js (P-07) : routes et charges inchangées
+const reponse = (corps, ok = true) => ({ ok, json: jest.fn().mockResolvedValue(corps) });
+
+beforeEach(() => {
+  global.fetch = jest.fn();
+});
+afterEach(() => {
+  delete global.fetch;
+});
+
+test('seules les fonctions utilisées sont exportées (code mort retiré)', () => {
+  ['createRegistration', 'getRegistrations', 'getRegistration', 'updateRegistration', 'deleteRegistration'].forEach(
+    (nom) => expect(api[nom]).toBeUndefined()
+  );
+});
+
+test('createVisitor : POST /api/v1/visiteurs avec la charge JSON', async () => {
+  global.fetch.mockResolvedValue(reponse({ id: 'v-fictif' }));
+  await expect(api.createVisitor({ nom: 'Test' })).resolves.toEqual({ id: 'v-fictif' });
+  expect(global.fetch).toHaveBeenCalledWith(`${API_URL}/api/v1/visiteurs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nom: 'Test' }),
+  });
+});
+
+test('createFeedback : POST /api/v1/feedback, erreur si la réponse n’est pas OK', async () => {
+  global.fetch.mockResolvedValue(reponse({ ok: true }));
+  await api.createFeedback({ note_globale: 5 });
+  expect(global.fetch).toHaveBeenCalledWith(`${API_URL}/api/v1/feedback`, expect.objectContaining({ method: 'POST' }));
+
+  global.fetch.mockResolvedValue(reponse({}, false));
+  await expect(api.createFeedback({})).rejects.toThrow();
+});
