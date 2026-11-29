@@ -29,7 +29,8 @@
 --light-gray: #f3f4f6;
 --medium-gray: #e5e7eb;
 --dark-gray: #1f2937;
---text-dark: #111827;
+/* Valeur effective jusqu'ici : redéfinie par VisitorRegistrationPage.css (P-27) */
+--text-dark: #1f2937;
 
 /* Espacements */
 --spacing-xs: 0.5rem;
@@ -39,19 +40,44 @@
 --spacing-xl: 6rem;
 
 /* Ombres */
---shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
---shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
---shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+/* Valeurs effectives jusqu'ici : redéfinies par RegistrationPage.css (sm, md) et VisitorRegistrationPage.css (lg) (P-27) */
+--shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+--shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+--shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
 --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
 
 /* Border radius */
 --radius-sm: 0.5rem;
 --radius-md: 1rem;
 --radius-lg: 1.5rem;
---radius-xl: 2rem;
+--radius-xl: 1rem; /* valeur effective jusqu'ici (VisitorRegistrationPage.css, P-27) */
 
-/* Transitions */
---transition: all 0.3s ease;
+/* Transitions (valeur effective jusqu'ici : RegistrationPage.css, P-27) */
+--transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+/* Variables jusqu'ici déclarées dans le :root des pages (P-27) : un seul :root pour tout le site */
+/* Page Avis */
+--primary-green: #0f766e;
+--secondary-green: #14b8a6;
+--lime-accent: #a3e635;
+/* Parcours d'inscription */
+--primary: #0f766e;
+--primary-light: #14b8a6;
+--primary-dark: #0d5e57;
+--bg-main: #f8fafc;
+--bg-card: #ffffff;
+--text-primary: #0f172a;
+--text-secondary: #64748b;
+--border: #e2e8f0;
+--radius: 12px;
+/* Page Visiteurs */
+--primary-teal: #0f766e;
+--secondary-teal: #14b8a6;
+--primary-gold: #D4AF37;
+--light-gold: #f3e5ab;
+--dark-green: #0a3d2e;
+--text-light: #6b7280;
+--error-red: #ef4444;
 }
 
 * {
@@ -260,4 +286,92 @@ padding: 0 1rem;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* ===== Boutons : socle global (P-27) =====
+   Règles .btn* jusqu'ici dans Landing/Hero.css, mais appliquées à toutes les pages (même feuille globale) :
+   déplacées ici sans modification, dans le même ordre, pour conserver le rendu de chaque page.
+   Couche finale (règles des Visiteurs, chargée en dernier) : src/boutons.css. */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  margin: 5px 0;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.2) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.btn:hover::before {
+  opacity: 1;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%) ;
+  color: white;
+  box-shadow: 0 10px 30px rgba(20, 184, 166, 0.3);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 40px rgba(20, 184, 166, 0.4);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(10px);
+  color: white;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-2px);
+}
+
+.btn-arrow {
+  transition: transform 0.3s;
+}
+
+.btn:hover .btn-arrow {
+  transform: translateX(4px);
+}
+
+@media (max-width: 768px) {
+  .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .btn {
+    width: 100%;
+    justify-content: center;
+    padding: 0.875rem 1.25rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .btn {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+  }
 }

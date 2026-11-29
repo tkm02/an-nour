@@ -15,6 +15,11 @@ Depuis la vague 2 de dette (P-26, 2026-11-29), `src/index.css` définit aussi le
 alias d'état `--error`, `--success`, `--warning` (→ `--an-error`, `--an-success`, `--an-warning`), jusque-là utilisés
 sans être définis. Contrôle automatique : `src/styles.test.js` (toute variable utilisée sans repli est définie).
 
+**Feuilles globales (P-27, 2026-11-29)** : un seul `:root` (`src/index.css`, valeurs effectives conservées) ; boutons
+`.btn*` : socle dans `src/index.css`, couche finale `src/boutons.css` importée en dernier par `src/index.js` (règles
+autrefois dans `Hero.css` et `VisitorRegistrationPage.css`, qui s'appliquaient déjà à toutes les pages). Une feuille de
+page ne redéfinit ni `:root` ni ces classes. Les autres classes génériques en double sont suivies par P-36.
+
 ## 2. Couleurs écrites en dur
 | Couleur | Occurrences | Où | Token cible proposé |
 |---|---|---|---|
