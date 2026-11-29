@@ -2,12 +2,12 @@
 import jsPDF from 'jspdf';
 // Version réduite du logo (480 px) réservée au PDF : l'original (2517 px) produisait une fiche d'environ 15 Mo
 import logoAnnour from '../images/annour-logo-pdf.png';
+import { EDITION, sansAccents } from '../edition';
 
 const PDFGenerator = {
   generateRegistrationPDF: (data, qrCodeUrl) => {
     const doc = new jsPDF();
 
-    // console.log('📄 Génération PDF avec données:', data);
 
     // Configuration
     const pageWidth = doc.internal.pageSize.width;
@@ -106,7 +106,7 @@ try {
 
     doc.setFontSize(28);
     doc.setTextColor(...colors.accent);
-    doc.text('8.0', pageWidth / 2, 28, { align: 'center' });
+    doc.text(EDITION.numero, pageWidth / 2, 28, { align: 'center' });
 
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(15);
@@ -133,7 +133,6 @@ try {
         doc.rect(pageWidth - margin - 48, yPos + 5, 40, 40, 'S');
       } catch (error) {
         throw error;
-        // console.error('Erreur QR:', error);
       }
     }
 
@@ -143,7 +142,8 @@ try {
     doc.setFont('helvetica', 'bold');
     doc.text('MATRICULE', margin + 10, yPos + 15);
 
-    const matricule = getValue(data, 'matricule') || getValue(data, 'dormitoryInfo.matricule');
+    // Repli sur le matricule de l'étape Dortoir, jusqu'ici inatteignable ('N/A' par défaut) (P-22)
+    const matricule = getValue(data, 'matricule', '') || getValue(data, 'dormitoryInfo.matricule');
     doc.setFontSize(18);
     doc.setTextColor(...colors.primary);
     doc.text(matricule, margin + 10, yPos + 28);
@@ -235,8 +235,14 @@ try {
     doc.setTextColor(...colors.dark);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
+    // Textes de santé ramenés à une ligne dans le cadre (« ... » si tronqués) au lieu de déborder de la page (P-22)
+    const largeurSante = pageWidth - 2 * margin - 20;
+    const uneLigne = (texte) => {
+      const lignes = doc.splitTextToSize(String(texte), largeurSante);
+      return lignes.length > 1 ? `${lignes[0].trimEnd()}...` : lignes[0];
+    };
     const allergie = getValue(data, 'healthInfo.allergie');
-    doc.text(allergie, margin + 10, yPos + 6);
+    doc.text(uneLigne(allergie), margin + 10, yPos + 6);
 
     // Antecedent
     doc.setTextColor(...colors.gray);
@@ -247,7 +253,7 @@ try {
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     const antecedent = getValue(data, 'healthInfo.antecedentMedical');
-    doc.text(antecedent, margin + 10, yPos + 18);
+    doc.text(uneLigne(antecedent), margin + 10, yPos + 18);
 
     // ===== INFORMATIONS IMPORTANTES (NOUVEAU) =====
 
@@ -273,9 +279,9 @@ try {
 
     // Liste des informations
     const importantInfo = [
-      { label: 'Dates', value: 'Du mercredi 23 au mardi 29 Decembre 2026' },
-      { label: 'Lieu', value: 'Bingerville' },
-      { label: 'Heure d\'arrivee', value: 'Mercredi 23 Decembre a partir de 14h00' },
+      { label: 'Dates', value: sansAccents(EDITION.periodeLongue) },
+      { label: 'Lieu', value: EDITION.lieu },
+      { label: 'Heure d\'arrivee', value: sansAccents(EDITION.arrivee) },
       { label: 'A apporter', value: 'Effets personnels, vetements, toilette, Coran, cahier' },
       { label: 'QR Code', value: 'Presentez cette fiche a l\'entree le jour J' },
       { label: 'Contacts', value: "+225 0545844135/ +225 0142080535 / +2250787944973" },
@@ -326,7 +332,6 @@ try {
       { align: 'center' }
     );
 
-    // console.log('✅ PDF généré avec succès');
 
     // Télécharger
     const filename = `Fiche-Inscription-AnNour-${matricule}.pdf`;

@@ -79,7 +79,8 @@ const VisitorRegistrationPage = () => {
         setStatus({ type: 'error', message: errorMsg });
       }
     } catch (error) {
-      console.error('Error creating visitor:', error);
+      // Journal réservé au développement (B-36)
+      if (process.env.NODE_ENV === 'development') console.error('Error creating visitor:', error);
       setStatus({ type: 'error', message: 'Une erreur est survenue. Veuillez réessayer.' });
     } finally {
       setLoading(false);

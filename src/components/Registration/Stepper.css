@@ -31,7 +31,7 @@
 }
 
 .stepper-step.active .stepper-circle {
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   border-color: #0f766e;
   color: white;
   box-shadow: 0 4px 12px rgba(15, 118, 110, 0.3);

@@ -74,7 +74,6 @@
 
 .form-group input:focus,
 .form-group select:focus {
-  outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
 }
@@ -208,7 +207,7 @@
 }
 
 .cycle-btn.active {
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   border-color: #14b8a6;
   color: white;
   box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);

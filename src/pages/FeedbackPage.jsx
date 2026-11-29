@@ -93,7 +93,8 @@ const FeedbackPage = () => {
       alert('Merci pour votre avis !');
       navigate('/');
     } catch (error) {
-      console.error('Error submitting feedback:', error);
+      // Journal réservé au développement (B-36)
+      if (process.env.NODE_ENV === 'development') console.error('Error submitting feedback:', error);
       alert('Une erreur est survenue. Veuillez réessayer.');
     } finally {
       setIsSubmitting(false);
@@ -111,8 +112,9 @@ const FeedbackPage = () => {
         <form onSubmit={handleSubmit} className="feedback-form">
           {/* Gender */}
           <div className="form-group">
-            <label>Sexe</label>
-            <div className="radio-group">
+            {/* Libellés reliés aux contrôles (P-28) */}
+            <label id="avis-sexe-titre">Sexe</label>
+            <div className="radio-group" role="radiogroup" aria-labelledby="avis-sexe-titre">
               <label className="radio-option">
                 <input
                   type="radio"
@@ -156,9 +158,10 @@ const FeedbackPage = () => {
 
           {/* Organization - Range */}
           <div className="form-group">
-            <label>Comment jugez-vous l'organisation ? (0-10)</label>
+            <label htmlFor="avis-organisation">Comment jugez-vous l'organisation ? (0-10)</label>
             <div className="range-container">
               <input
+                id="avis-organisation"
                 type="range"
                 name="organizationRating"
                 min="0"
@@ -236,8 +239,8 @@ const FeedbackPage = () => {
 
           {/* True/False Questions */}
           <div className="form-group">
-            <label>La durée du séminaire était-elle appropriée ?</label>
-            <div className="radio-group">
+            <label id="avis-duree-titre">La durée du séminaire était-elle appropriée ?</label>
+            <div className="radio-group" role="radiogroup" aria-labelledby="avis-duree-titre">
               <label className="radio-option">
                 <input
                   type="radio"
@@ -263,8 +266,8 @@ const FeedbackPage = () => {
           </div>
 
           <div className="form-group">
-            <label>Recommanderiez-vous ce séminaire ?</label>
-            <div className="radio-group">
+            <label id="avis-recommande-titre">Recommanderiez-vous ce séminaire ?</label>
+            <div className="radio-group" role="radiogroup" aria-labelledby="avis-recommande-titre">
               <label className="radio-option">
                 <input
                   type="radio"
@@ -291,8 +294,9 @@ const FeedbackPage = () => {
 
           {/* Text Areas */}
           <div className="form-group">
-            <label>Qu'avez-vous le plus apprécié ?</label>
+            <label htmlFor="avis-apprecie">Qu'avez-vous le plus apprécié ?</label>
             <textarea
+              id="avis-apprecie"
               name="likedAspects"
               value={formData.likedAspects}
               onChange={handleChange}
@@ -302,8 +306,9 @@ const FeedbackPage = () => {
           </div>
 
           <div className="form-group">
-            <label>Que pouvons-nous améliorer ?</label>
+            <label htmlFor="avis-ameliorer">Que pouvons-nous améliorer ?</label>
             <textarea
+              id="avis-ameliorer"
               name="improvementAspects"
               value={formData.improvementAspects}
               onChange={handleChange}
@@ -314,8 +319,9 @@ const FeedbackPage = () => {
 
           {/* Optional Contact */}
           <div className="form-group">
-            <label>Votre nom (Optionnel)</label>
+            <label htmlFor="avis-nom">Votre nom (Optionnel)</label>
             <input
+              id="avis-nom"
               type="text"
               name="contactName"
               value={formData.contactName}

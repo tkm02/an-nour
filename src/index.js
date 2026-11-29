@@ -8,6 +8,8 @@ import LandingPage from './pages/LandingPage';
 import RecensementCoPage from './pages/RecensementCoPage';
 import RegistrationPage from './pages/RegistrationPage';
 import VisitorRegistrationPage from './pages/VisitorRegistrationPage';
+// Couche finale des boutons, après toutes les feuilles des pages (ordre de la cascade, P-27)
+import './boutons.css';
 
 const router = createBrowserRouter([
   {

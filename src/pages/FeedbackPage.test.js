@@ -62,3 +62,16 @@ describe('FeedbackPage — notes accessibles au clavier (P-25)', () => {
     expect(within(groupe).getAllByRole('radio').filter((r) => r.checked)).toEqual([deux]);
   });
 });
+
+describe('FeedbackPage — libellés associés (P-28)', () => {
+  test('chaque champ et chaque groupe de choix a un nom accessible', () => {
+    rendre();
+    expect(screen.getByRole('radiogroup', { name: 'Sexe' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'La durée du séminaire était-elle appropriée ?' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Recommanderiez-vous ce séminaire ?' })).toBeInTheDocument();
+    expect(screen.getByLabelText("Comment jugez-vous l'organisation ? (0-10)")).toHaveAttribute('type', 'range');
+    expect(screen.getByLabelText("Qu'avez-vous le plus apprécié ?").tagName).toBe('TEXTAREA');
+    expect(screen.getByLabelText('Que pouvons-nous améliorer ?').tagName).toBe('TEXTAREA');
+    expect(screen.getByLabelText('Votre nom (Optionnel)')).toHaveAttribute('type', 'text');
+  });
+});

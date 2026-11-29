@@ -459,7 +459,7 @@
 }
 
 .contact-link:hover {
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   color: white;
   transform: scale(1.05);
 }

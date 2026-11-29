@@ -1,16 +1,27 @@
 // src/components/Registration/StepPayment.jsx
-import React, { useState } from "react";
-import axios from "axios";
+import React, { useRef, useState } from "react";
 import "./StepPayment.css";
 import { uploadToCloudinary } from "../../utils/cloudinaryUpload";
 import { getApiErrorMessage } from "../../utils/apiErrors";
-import { API_URL } from "../../config";
+import { envoyerInscription as envoyerInscriptionApi, verifierRecu } from "../../services/api";
+import { completerInscription, ecrireInscription, inscriptionComplete } from "../../utils/inscription/stockage";
+import {
+  construireInscription,
+  MESSAGE_SESSION_REINSCRIPTION,
+  typeErreurReinscription,
+} from "../../utils/inscription/reinscription";
+import { optionsReprisePhoto, PHOTO_VIDE, statutApresCreation } from "../../utils/inscription/photo";
 
 const StepPayment = ({
   data,
   onNext,
   onPrevious,
-  registrationType = "single",
+  // Réinscription (TAF lot 2) : jeton en mémoire uniquement, renouvelé automatiquement s'il a expiré
+  jetonReinscription = null,
+  onRenouvelerReinscription,
+  // Photo d'identité (en mémoire) : reprise de la photo de l'an dernier dans le corps, envoi après la création
+  photo = PHOTO_VIDE,
+  onPhotoApresCreation,
 }) => {
   const [paymentStatus, setPaymentStatus] = useState("pending");
   const [transactionId, setTransactionId] = useState("");
@@ -22,18 +33,14 @@ const StepPayment = ({
   const [submitError, setSubmitError] = useState("");
   const [ocrProgress, setOcrProgress] = useState(0);
   const [verificationResult, setVerificationResult] = useState(null);
+  // Garde contre le double clic sur l'envoi final : un ref est lu immédiatement, contrairement à l'état
+  // `isUploading` qui n'est à jour qu'au rendu suivant
+  const envoiEnCours = useRef(false);
   // const [registrationResponse, setRegistrationResponse] = useState(null);
 
-  const calculateTotalAmount = () => {
-    if (registrationType === "multiple" && data.children) {
-      return data.children.length * 7000;
-    }
-    return 7000;
-  };
-
-  const totalAmount = calculateTotalAmount();
-  const numberOfParticipants =
-    registrationType === "multiple" ? data.children?.length || 0 : 1;
+  // Inscription individuelle uniquement : l'ancienne branche « multiple » (enfants) n'était jamais utilisée (P-22) ;
+  // tarif inchangé (P-20)
+  const totalAmount = 7000;
   // const wavePaymentUrl = `https://pay.wave.com/m/M_ci_EG_sCkR022Up/c/ci/?amount=${totalAmount}`;
   const wavePaymentUrl = `https://pay.wave.com/m/M_ci_yHETaU64Fenl/c/ci/?amount=${totalAmount}`;
 
@@ -52,24 +59,10 @@ const StepPayment = ({
 
       setOcrProgress(20);
 
-      const response = await axios.post(
-        `${API_URL}/api/v1/registrations/verify-receipt`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-          params: {
-            expected_amount: totalAmount,
-          },
-          onUploadProgress: (progressEvent) => {
-            const progress = Math.round(
-              (progressEvent.loaded * 80) / progressEvent.total
-            );
-            setOcrProgress(20 + progress);
-          },
-        }
-      );
+      const response = await verifierRecu(formData, totalAmount, (progressEvent) => {
+        const progress = Math.round((progressEvent.loaded * 80) / progressEvent.total);
+        setOcrProgress(20 + progress);
+      });
 
       setOcrProgress(100);
 
@@ -103,16 +96,14 @@ const StepPayment = ({
   // ===== HANDLERS =====
 
   const handleInitiatePayment = () => {
-    localStorage.setItem(
-      "an-nour-registration",
-      JSON.stringify({
-        ...data,
-        paymentInfo: {
-          status: "awaiting_proof",
-          amount: totalAmount,
-        },
-      })
-    );
+    // Stockage de l'onglet, sans santé ni jeton (src/utils/inscription/stockage.js)
+    ecrireInscription({
+      ...data,
+      paymentInfo: {
+        status: "awaiting_proof",
+        amount: totalAmount,
+      },
+    });
 
     window.open(wavePaymentUrl, "_blank");
     setPaymentStatus("awaiting_proof");
@@ -172,14 +163,8 @@ const StepPayment = ({
         receiptUrl: uploadResult.url, // ✅ URL Cloudinary
       };
 
-      // Sauvegarder dans localStorage
-      const savedData = JSON.parse(localStorage.getItem("an-nour-registration") || "{}");
-      const updatedData = {
-        ...savedData,
-        paymentInfo: paymentData,
-      };
-
-      localStorage.setItem("an-nour-registration", JSON.stringify(updatedData));
+      // Conserver la preuve de paiement (stockage de l'onglet, sans santé ni jeton)
+      completerInscription({ paymentInfo: paymentData });
 
       setTransactionId(verificationResult.extractedData.transactionId);
       setPaymentStatus("completed");
@@ -193,81 +178,75 @@ const StepPayment = ({
   };
 
   // Envoi final de l'inscription (aussi utilisé par « Réessayer » : ne relance jamais le paiement Wave)
+  const envoyerInscription = (jeton) =>
+    envoyerInscriptionApi(
+      // Identité, dortoir et santé lus en mémoire ; preuve de paiement lue dans le stockage de l'onglet
+      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo))
+    );
+
   const handleConfirmPayment = async () => {
-  try {
-    setIsUploading(true);
-    setSubmitError("");
+    // Garde contre le double clic (bouton « Continuer » ou « Réessayer »)
+    if (envoiEnCours.current) return;
+    envoiEnCours.current = true;
+    try {
+      setIsUploading(true);
+      setSubmitError("");
 
-    // Récupérer toutes les données du localStorage
-    const fullRegistrationData = JSON.parse(
-      localStorage.getItem("an-nour-registration") || "{}"
-    );
-
-    // ✅ Nettoyer et préparer les données à envoyer
-    const cleanedData = {
-      personalInfo: {
-        nom: fullRegistrationData.personalInfo.nom,
-        prenom: fullRegistrationData.personalInfo.prenom,
-        sexe: fullRegistrationData.personalInfo.sexe,
-        age: fullRegistrationData.personalInfo.age,
-        communeHabitation: fullRegistrationData.personalInfo.communeHabitation,
-        niveauAcademique: fullRegistrationData.personalInfo.niveauAcademique,
-        communeAutre: fullRegistrationData.personalInfo.communeAutre || "",
-        contactParent: fullRegistrationData.personalInfo.contactParent,
-        contactSeminariste: fullRegistrationData?.personalInfo?.contactSeminariste || "", 
-      },
-      dormitoryInfo: {
-        dortoir: fullRegistrationData.dormitoryInfo.dortoir,
-        dortoirId: fullRegistrationData.dormitoryInfo.dortoirCode,
-        // ❌ Retirer: dortoir, matricule (sera généré par le backend)
-      },
-      healthInfo: {
-        allergie: fullRegistrationData.healthInfo.allergie,
-        antecedentMedical: fullRegistrationData.healthInfo.antecedentMedical
-      },
-      paymentInfo: { 
-        transactionId: fullRegistrationData.paymentInfo.transactionId,
-        receiptUrl: fullRegistrationData.paymentInfo.receiptUrl,
-        amount: fullRegistrationData.paymentInfo.amount,
-        // ❌ Retirer: timestamp (sera généré par le backend)
+      let response;
+      try {
+        response = await envoyerInscription(jetonReinscription);
+      } catch (error) {
+        // Jeton de réinscription expiré (30 min) : nouvelle recherche automatique avec la saisie conservée en
+        // mémoire, puis un seul nouvel essai (le paiement déjà effectué n'est pas redemandé)
+        if (jetonReinscription && onRenouvelerReinscription && typeErreurReinscription(error) === "session") {
+          let nouveauJeton;
+          try {
+            nouveauJeton = await onRenouvelerReinscription();
+          } catch (renouvellement) {
+            if (renouvellement?.dejaInscrit) throw renouvellement;
+            throw Object.assign(new Error(MESSAGE_SESSION_REINSCRIPTION), { sessionReinscription: true });
+          }
+          response = await envoyerInscription(nouveauJeton);
+        } else {
+          throw error;
+        }
       }
-    };
 
-    // Envoyer au backend
-    const response = await axios.post(
-      `${API_URL}/api/v1/registrations`,
-      cleanedData,
-      {
-        headers: {
-          "Content-Type": "application/json", // ✅ JSON au lieu de form-data
-        },
-      }
-    );
-    // Sauvegarder la réponse complète
-    // setRegistrationResponse(response.data);
-    // Mettre à jour le localStorage avec la réponse du backend
-    localStorage.setItem(
-      "an-nour-registration",
-      JSON.stringify({
-        ...fullRegistrationData,
+      completerInscription({
         registrationId: response.data.id,
         matricule: response.data.matricule, // ✅ Matricule généré par le backend
         qrCode: response.data.qrCode,
         confirmedAt: response.data.confirmedAt,
-      })
-    );
-    // Passer à l'étape de confirmation
-    onNext();
-  } catch (error) {
-    // Aucune journalisation : l'erreur axios contient la charge envoyée (identité, santé) et la réponse
-    setSubmitError(
-      getApiErrorMessage(error, "Erreur lors de l'envoi des données. Veuillez réessayer.")
-    );
-  } finally {
-    setIsUploading(false);
-  }
-};
-
+      });
+      // Photo : envoyée après la création ; un échec n'empêche jamais la confirmation (inscription déjà créée)
+      if (onPhotoApresCreation) {
+        try {
+          await onPhotoApresCreation(statutApresCreation(photo, response.data), response.data);
+        } catch {
+          // échec signalé à l'écran de confirmation (statut « echec »), sans journalisation
+        }
+      }
+      // Passer à l'étape de confirmation
+      onNext();
+    } catch (error) {
+      // Aucune journalisation : l'erreur axios contient la charge envoyée (identité, santé) et la réponse.
+      // Message affiché dans chaque état de l'étape, avec « Réessayer » (P-23).
+      if (error?.sessionReinscription) {
+        setSubmitError(MESSAGE_SESSION_REINSCRIPTION);
+      } else if (error?.dejaInscrit || typeErreurReinscription(error) === "deja_inscrit") {
+        const detail = error?.response?.data?.detail || error?.message;
+        setSubmitError(
+          `${detail || "Vous êtes déjà inscrit(e) pour cette édition."} Si vous avez déjà payé, contactez ` +
+            "l'administration avec votre reçu."
+        );
+      } else {
+        setSubmitError(getApiErrorMessage(error, "Erreur lors de l'envoi des données. Veuillez réessayer."));
+      }
+    } finally {
+      envoiEnCours.current = false;
+      setIsUploading(false);
+    }
+  };
 
   // ===== RENDER =====
 
@@ -286,33 +265,16 @@ const StepPayment = ({
           </div>
 
           <div className="summary-body">
-            {registrationType === "single" ? (
-              <>
-                <div className="summary-item">
-                  <span className="label">Participant</span>
-                  <span className="value">
-                    {data.personalInfo.prenom} {data.personalInfo.nom}
-                  </span>
-                </div>
-                <div className="summary-item">
-                  <span className="label">Dortoir</span>
-                  <span className="value">{data.dormitoryInfo.dortoir}</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="summary-item">
-                  <span className="label">Parent/Tuteur</span>
-                  <span className="value">
-                    {data.parent.prenom} {data.parent.nom}
-                  </span>
-                </div>
-                <div className="summary-item">
-                  <span className="label">Enfants</span>
-                  <span className="value">{numberOfParticipants}</span>
-                </div>
-              </>
-            )}
+            <div className="summary-item">
+              <span className="label">Participant</span>
+              <span className="value">
+                {data.personalInfo.prenom} {data.personalInfo.nom}
+              </span>
+            </div>
+            <div className="summary-item">
+              <span className="label">Dortoir</span>
+              <span className="value">{data.dormitoryInfo.dortoir}</span>
+            </div>
           </div>
 
           <div className="summary-total">

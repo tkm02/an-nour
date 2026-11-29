@@ -7,6 +7,7 @@ import PricingSection from "../components/Landing/PricingSection";
 import ProgramSection from "../components/Landing/ProgramSection";
 import logoAnnour from "../images/ANNOUR LOGO.PNG";
 import "./LandingPage.css";
+import { EDITION, periodeCourte } from "../edition";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -40,7 +41,7 @@ const LandingPage = () => {
             </div>
             <div className="logo-text-container">
               <span className="logo-text">AN-NOUR</span>
-              <span className="logo-version">8.0</span>
+              <span className="logo-version">{EDITION.numero}</span>
             </div>
           </div>
 
@@ -162,7 +163,7 @@ const LandingPage = () => {
                   className="footer-logo-image"
                 />
               </div>
-              <h3 className="footer-title">AN-NOUR 8.0</h3>
+              <h3 className="footer-title">AN-NOUR {EDITION.numero}</h3>
               <p className="footer-description">
                 Pour une spiritualité étincelante...
               </p>
@@ -183,8 +184,8 @@ const LandingPage = () => {
                 <li>📞 05 45 84 41 35</li>
                 <li>📞 01 42 08 05 37</li>
                 <li>📞 07 87 94 49 73</li>
-                <li>📍 Bingerville</li>
-                <li>📅 23 - 29 Décembre 2026</li>
+                <li>📍 {EDITION.lieu}</li>
+                <li>📅 {periodeCourte()}</li>
               </ul>
             </div>
 

@@ -1,32 +1,53 @@
 import React, { useState } from 'react';
+import { CONSENTEMENT_SANTE_REQUIS, santeRenseignee } from '../../utils/inscription/sante';
+
 import './StepHealthInfo.css';
+
+// Longueur maximale acceptée par l'API pour chaque texte de santé (LongText : 2000 caractères) (P-22)
+export const LONGUEUR_MAX_SANTE = 2000;
 
 const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
   const [customAllergie, setCustomAllergie] = useState(data.allergie !== 'RAS');
   const [customAntecedent, setCustomAntecedent] = useState(data.antecedentMedical !== 'Néant');
+  const [erreurConsentement, setErreurConsentement] = useState('');
+  const consentementRequis = santeRenseignee(data);
+
+  // Revue de sécurité des lots 3-4 : un retour à « RAS / Néant » décoche le consentement, qui ne réapparaît pas
+  // déjà coché pour une autre information de santé
+  const modifierSante = (champs) => {
+    const retourSansObjet = data.consentementSante && !santeRenseignee({ ...data, ...champs });
+    onChange(retourSansObjet ? { ...champs, consentementSante: false } : champs);
+  };
 
   const handleAllergieChange = (value) => {
     if (value === 'custom') {
       setCustomAllergie(true);
-      onChange({ allergie: '' });
+      modifierSante({ allergie: '' });
     } else {
       setCustomAllergie(false);
-      onChange({ allergie: value });
+      modifierSante({ allergie: value });
     }
   };
 
   const handleAntecedentChange = (value) => {
     if (value === 'custom') {
       setCustomAntecedent(true);
-      onChange({ antecedentMedical: '' });
+      modifierSante({ antecedentMedical: '' });
     } else {
       setCustomAntecedent(false);
-      onChange({ antecedentMedical: value });
+      modifierSante({ antecedentMedical: value });
     }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // TAF lot 4 : l'API refuse une donnée de santé déclarée sans consentement (422)
+    if (consentementRequis && !data.consentementSante) {
+      setErreurConsentement(CONSENTEMENT_SANTE_REQUIS);
+      const caseConsentement = document.getElementById('consentement-sante');
+      if (caseConsentement) caseConsentement.focus();
+      return;
+    }
     onNext();
   };
 
@@ -48,10 +69,11 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
       <form onSubmit={handleSubmit}>
         {/* Allergies */}
         <div className="form-group">
-          <label>
+          {/* Libellés reliés aux choix et à la zone de texte (P-28) */}
+          <label id="sante-allergies-titre">
             Allergies <span className="required">*</span>
           </label>
-          <div className="radio-group">
+          <div className="radio-group" role="radiogroup" aria-labelledby="sante-allergies-titre">
             <label className="radio-label">
               <input
                 type="radio"
@@ -79,11 +101,14 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
               <textarea
                 rows="3"
                 value={data.allergie}
-                onChange={(e) => onChange({ allergie: e.target.value })}
+                onChange={(e) => modifierSante({ allergie: e.target.value })}
                 placeholder="Décrivez vos allergies (alimentaires, médicamenteuses, etc.)"
                 className="form-textarea"
+                maxLength={LONGUEUR_MAX_SANTE}
+                aria-label="Décrivez vos allergies"
+                aria-describedby="sante-allergies-aide"
               />
-              <p className="input-hint">
+              <p className="input-hint" id="sante-allergies-aide">
                 Exemple : Arachides, pénicilline, poussière, etc.
               </p>
             </div>
@@ -92,10 +117,10 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
 
         {/* Antécédents médicaux */}
         <div className="form-group">
-          <label>
+          <label id="sante-antecedents-titre">
             Antécédents médicaux <span className="required">*</span>
           </label>
-          <div className="radio-group">
+          <div className="radio-group" role="radiogroup" aria-labelledby="sante-antecedents-titre">
             <label className="radio-label">
               <input
                 type="radio"
@@ -123,16 +148,57 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
               <textarea
                 rows="3"
                 value={data.antecedentMedical}
-                onChange={(e) => onChange({ antecedentMedical: e.target.value })}
+                onChange={(e) => modifierSante({ antecedentMedical: e.target.value })}
                 placeholder="Décrivez vos antécédents médicaux"
                 className="form-textarea"
+                maxLength={LONGUEUR_MAX_SANTE}
+                aria-label="Décrivez vos antécédents médicaux"
+                aria-describedby="sante-antecedents-aide"
               />
-              <p className="input-hint">
+              <p className="input-hint" id="sante-antecedents-aide">
                 Exemple : Asthme, diabète, hypertension, épilepsie, etc.
               </p>
             </div>
           )}
         </div>
+
+        {consentementRequis && (
+          <div className={`form-group consentement-sante${erreurConsentement ? ' consentement-sante-erreur' : ''}`}>
+            <label className="consentement-sante-label" htmlFor="consentement-sante">
+              <input
+                id="consentement-sante"
+                type="checkbox"
+                checked={Boolean(data.consentementSante)}
+                onChange={(e) => {
+                  onChange({ consentementSante: e.target.checked });
+                  if (e.target.checked) setErreurConsentement('');
+                }}
+                aria-invalid={erreurConsentement ? true : undefined}
+                aria-describedby={erreurConsentement ? 'consentement-sante-erreur' : 'consentement-sante-info'}
+              />
+              {/* Texte du consentement validé le 2026-11-28 (version 2026-11-sante-v1 enregistrée par l'API).
+                  Le modifier impose une nouvelle version. */}
+              <span>
+                J'accepte que ces informations de santé soient enregistrées et utilisées pour la prise en charge
+                du séminariste pendant le séminaire. Si le séminariste est mineur, je donne cet accord en tant que
+                parent ou tuteur. <span className="required">*</span>
+              </span>
+            </label>
+            <ul className="consentement-sante-info" id="consentement-sante-info">
+              <li>Accès limité à la commission Santé et à l'administration du séminaire.</li>
+              <li>Effacement au plus tard à la clôture de l'édition suivante du séminaire.</li>
+              <li>
+                Accès, rectification ou suppression : sur demande auprès de l'administration du séminaire
+                (loi ivoirienne n°2013-450 relative à la protection des données à caractère personnel).
+              </li>
+            </ul>
+            {erreurConsentement && (
+              <p className="consentement-sante-message" id="consentement-sante-erreur" role="alert">
+                {erreurConsentement}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="health-note">
           <p>

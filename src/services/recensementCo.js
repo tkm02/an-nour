@@ -3,11 +3,12 @@
 // Contrat : dépôt Backend, docs/features/recensement-co.md (section « Public »). Photo : envoyée à l'API
 // uniquement (aucun téléversement direct vers Cloudinary).
 
+import { resolveApiUrlStricte, URL_API_DEVELOPPEMENT } from "../config";
 import { ErreurApi } from "../utils/recensementCo/erreurs";
 
 // L'API gratuite (Render) peut mettre ~50 s à démarrer : délai généreux avant d'abandonner la requête
 export const DELAI_REQUETE_MS = 90000;
-export const URL_API_DEVELOPPEMENT = "http://localhost:8000";
+export { URL_API_DEVELOPPEMENT };
 
 /**
  * URL de base de l'API (sans /api/v1). Mêmes règles que la centralisation prévue (P-19) : variable obligatoire en
@@ -15,10 +16,13 @@ export const URL_API_DEVELOPPEMENT = "http://localhost:8000";
  * Résolue à l'appel (et non au chargement du module) pour qu'une configuration manquante n'affecte que ce
  * formulaire, avec un message explicite.
  */
-export const resoudreUrlApi = ({ REACT_APP_API_URL, NODE_ENV } = {}) => {
-  const url = (REACT_APP_API_URL || "").trim().replace(/\/+$/, "");
-  if (NODE_ENV === "production" && !/^https:\/\/[^/\s]+/i.test(url)) throw new ErreurApi("configuration");
-  return url || URL_API_DEVELOPPEMENT;
+export const resoudreUrlApi = (env = {}) => {
+  // Règle unique : src/config.js (P-31) ; erreur typée pour l'affichage du formulaire
+  try {
+    return resolveApiUrlStricte(env);
+  } catch {
+    throw new ErreurApi("configuration");
+  }
 };
 
 const urlApi = () =>

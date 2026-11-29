@@ -118,7 +118,8 @@ const StepFiche = ({
             <legend className="rco-libelle">
               Sexe<span className="rco-requis" aria-hidden="true"> *</span>
             </legend>
-            <div className="rco-options">
+            {/* aria-invalid porté par le groupe (non pris en charge par le rôle radio) — P-33 */}
+            <div className="rco-options" role="radiogroup" aria-invalid={idSexeErreur ? true : undefined}>
               {[
                 { valeur: "M", libelle: "Masculin" },
                 { valeur: "F", libelle: "Féminin" },

@@ -39,6 +39,7 @@ sur `http://localhost:8000` en développement et en test (P-19). `REACT_APP_CLOU
 - Les fonctions `createRegistration`, `getRegistrations`, `getRegistration`, `updateRegistration`,
   `deleteRegistration` de `services/api.js` appellent `/registrations` **sans** `/api/v1` et ne sont importées nulle
   part (code mort).
-- `tesseract.js`, `scribe.js-ocr`, le SDK serveur `cloudinary` et `@cloudinary/*` sont déclarés sans usage constaté
-  dans `src/` (sauf l'upload maison) ; `@testing-library/*` est en `dependencies`.
+- `tesseract.js`, `scribe.js-ocr`, le SDK serveur `cloudinary` et `@cloudinary/*`, sans usage dans `src/`, ont été
+  retirés ; `@testing-library/*` est en `devDependencies` (P-08, vague 3, 2026-11-29). L'upload des reçus reste
+  l'appel HTTP maison de `utils/cloudinaryUpload.js`.
 - Outil de build CRA non maintenu. Décisions existantes : `adr/0001-etat-initial-et-choix-existants.md`.

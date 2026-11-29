@@ -40,6 +40,7 @@ npm run build                            # build de production (ESLint CRA inclu
 | Pour… | Regarde dans… |
 |---|---|
 | Routes (`/`, `/inscription`, `/visiteurs`, `/avis`) | `src/index.js` |
+| Édition affichée (numéro, thème, dates, lieu) | `src/edition.js` (+ titre de `public/index.html`, `public/manifest.json`) |
 | Page d'accueil | `src/pages/LandingPage.jsx`, `src/components/Landing/` (Hero, Programme, Tarifs, FAQ) |
 | Parcours d'inscription | `src/pages/RegistrationPage.jsx`, `src/components/Registration/Step*.jsx`, `Stepper.jsx` |
 | Reçu de paiement (upload, vérification) | `src/components/Registration/StepPayment.jsx`, `src/utils/cloudinaryUpload.js` |
