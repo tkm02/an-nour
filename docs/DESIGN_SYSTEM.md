@@ -37,6 +37,12 @@ page ne redéfinit ni `:root` ni ces classes. Les autres classes génériques en
 Trois familles chargées depuis Google Fonts : **Plus Jakarta Sans** (texte), **Inter** (`index.css`), **Playfair
 Display** (titres décoratifs) + `monospace`. Cible : une famille de texte + une famille de titres au plus (ADR commun).
 
+**P-10 (vague 3, 2026-11-29)** : variables de couleur inutilisées retirées (`--light-blue`, `--lime-accent`,
+`--primary-dark`, `--secondary-teal`, `--primary-gold`, `--light-gold`). Restent à décider (rendu visible) : la
+correspondance de `--primary-blue` (26 usages, ex. étape Paiement, pied de page) et `--secondary-blue` (15) avec la
+palette commune (`--an-blue-900` ? `--an-teal-700` ?) et la réduction des polices (Inter, Plus Jakarta Sans,
+Playfair Display : décision commune ouverte).
+
 ## 4. Mise en conformité proposée (tâches futures)
 1. Redéfinir les variables `:root` sur les tokens communs `--an-*`.
 2. Remplacer les couleurs en dur par les variables, écran par écran (Landing, puis Registration).

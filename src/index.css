@@ -22,7 +22,6 @@
 /* Couleurs principales de l'affiche An-Nour */
 --primary-blue: #1e3a8a;
 --secondary-blue: #3b82f6;
---light-blue: #60a5fa;
 --green-highlight: #a3e635;
 --yellow-accent: #fbbf24;
 --white: #ffffff;
@@ -59,11 +58,9 @@
 /* Page Avis */
 --primary-green: #0f766e;
 --secondary-green: #14b8a6;
---lime-accent: #a3e635;
 /* Parcours d'inscription */
 --primary: #0f766e;
 --primary-light: #14b8a6;
---primary-dark: #0d5e57;
 --bg-main: #f8fafc;
 --bg-card: #ffffff;
 --text-primary: #0f172a;
@@ -72,9 +69,6 @@
 --radius: 12px;
 /* Page Visiteurs */
 --primary-teal: #0f766e;
---secondary-teal: #14b8a6;
---primary-gold: #D4AF37;
---light-gold: #f3e5ab;
 --dark-green: #0a3d2e;
 --text-light: #6b7280;
 --error-red: #ef4444;
