@@ -44,6 +44,7 @@ import {
   VALEUR_AUCUNE_COMMISSION,
 } from "../utils/recensementCo/validation";
 import "./RecensementCoPage.css";
+import { EDITION } from "../edition";
 
 const ETAPES = ["Identité", "Fiche", "Envoi"];
 const TITRES = {
@@ -758,7 +759,7 @@ const RecensementCoPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
       <header className="rco-entete">
         <div className="rco-conteneur">
           <p className="rco-surtitre">
-            Séminaire An-Nour 8.0{donnees?.edition?.libelle ? ` — ${donnees.edition.libelle}` : ""}
+            Séminaire {EDITION.nom}{donnees?.edition?.libelle ? ` — ${donnees.edition.libelle}` : ""}
           </p>
           <h1>Recensement des membres du comité d'organisation</h1>
         </div>

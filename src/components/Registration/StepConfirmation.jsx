@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PDFGenerator from '../PDFGenerator';
 import './StepConfirmation.css';
+import { EDITION } from '../../edition';
 import { effacerInscription, inscriptionComplete } from '../../utils/inscription/stockage';
 import { ApercuPhoto } from '../RecensementCo/PhotoField';
 import '../../pages/RecensementCoPage.css';
@@ -103,7 +104,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
 
         <h2 className="confirmation-title">Inscription confirmée !</h2>
         <p className="confirmation-subtitle">
-          Félicitations ! Votre inscription au Séminaire An-Nour 8.0 a été validée avec succès.
+          Félicitations ! Votre inscription au Séminaire {EDITION.nom} a été validée avec succès.
         </p>
       </div>
 
@@ -186,9 +187,9 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
             <strong>Informations importantes</strong>
           </div>
           <ul className="info-list">
-            <li><strong>Dates :</strong> Du mercredi 23 au mardi 29 Décembre 2026</li>
-            <li><strong>Lieu :</strong> Bingerville</li>
-            <li><strong>Heure d'arrivée :</strong> Mercredi 23 Décembre à partir de 14h00</li>
+            <li><strong>Dates :</strong> {EDITION.periodeLongue}</li>
+            <li><strong>Lieu :</strong> {EDITION.lieu}</li>
+            <li><strong>Heure d'arrivée :</strong> {EDITION.arrivee}</li>
             <li><strong>À apporter :</strong> Effets personnels, vêtements, articles de toilette, Coran, cahier et stylo</li>
             <li><strong>QR Code :</strong> Présentez votre QR Code à l'entrée le jour J</li>
           </ul>

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import afficheOfficiel from "../../images/An nour.jpg";
 import { useNavigate } from "react-router-dom";
 import "./Hero.css";
+import { EDITION } from "../../edition";
 
 const Hero = () => {
   const navigate = useNavigate();
@@ -33,8 +34,8 @@ const Hero = () => {
   // ✅ Effet pour le compte à rebours
   useEffect(() => {
     const calculateTimeLeft = () => {
-      // Date cible : mercredi 23 décembre 2026 à 14h00 (heure de Côte d'Ivoire = GMT/UTC)
-      const targetDate = new Date('2026-12-23T14:00:00Z').getTime();
+      // Date cible : ouverture de l'édition (src/edition.js)
+      const targetDate = new Date(EDITION.ouverture).getTime();
       const now = new Date().getTime();
       const difference = targetDate - now;
 
@@ -228,13 +229,13 @@ const Hero = () => {
               {/* Theme Box */}
               <div className="hero-theme-box" data-aos="fade-up" data-aos-delay="250">
                 <div className="theme-header">
-                  <span className="theme-badge">THÈME 2026</span>
+                  <span className="theme-badge">THÈME {EDITION.annee}</span>
                 </div>
                 <h3 className="theme-title">
-                  Le transfert entre générations à l’épreuve du temps
+                  {EDITION.theme}
                 </h3>
                 <p className="theme-subtitle">
-                  Pérenniser l’héritage de l’AEEMCI
+                  {EDITION.sousTheme}
                 </p>
               </div>
 
@@ -301,8 +302,8 @@ const Hero = () => {
                 </div>
                 <div className="stat-divider"></div>
                 <div className="stat-item">
-                  <div className="stat-number">23-29</div>
-                  <div className="stat-label">Décembre 2026</div>
+                  <div className="stat-number">{EDITION.jours}</div>
+                  <div className="stat-label">{EDITION.mois} {EDITION.annee}</div>
                 </div>
               </div>
             </div>

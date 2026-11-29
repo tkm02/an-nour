@@ -3,6 +3,7 @@ import "./StepPersonnalInfo.css";
 import { COMMUNES_CI, cycleDuNiveau, NIVEAUX_ACADEMIQUES } from "../../utils/inscription/referentiels";
 import { PHOTO_VIDE, validerPhoto } from "../../utils/inscription/photo";
 import PhotoInscription from "./PhotoInscription";
+import { validerTelephone } from "../../utils/commun/telephone";
 
 const StepPersonalInfo = ({
   data,
@@ -53,8 +54,16 @@ const StepPersonalInfo = ({
     const newErrors = {};
     if (!data.nom.trim()) newErrors.nom = "Le nom est requis";
     if (!data.prenom.trim()) newErrors.prenom = "Le prénom est requis";
-    if (!data.contactParent?.trim())
+    // Format du téléphone : règle commune déjà appliquée par la réinscription et le recensement CO
+    // (src/utils/commun/telephone.js, P-29)
+    if (!data.contactParent?.trim()) {
       newErrors.contactParent = "Le contact parent est requis";
+    } else if (validerTelephone(data.contactParent)) {
+      newErrors.contactParent = validerTelephone(data.contactParent);
+    }
+    if (data.contactSeminariste?.trim() && validerTelephone(data.contactSeminariste)) {
+      newErrors.contactSeminariste = validerTelephone(data.contactSeminariste);
+    }
     if (!data.sexe) newErrors.sexe = "Le sexe est requis";
     if (!data.age || data.age < 5 || data.age > 100) {
       newErrors.age = "L'âge doit être entre 5 et 100 ans";
@@ -221,9 +230,13 @@ const StepPersonalInfo = ({
             type="tel"
             value={data.contactSeminariste}
             onChange={(e) => handleChange("contactSeminariste", e.target.value)}
+            className={errors.contactSeminariste ? "error" : ""}
             placeholder="Ex: 0707123456"
             maxLength="10"
           />
+          {errors.contactSeminariste && (
+            <span className="error-message">{errors.contactSeminariste}</span>
+          )}
         </div>
 
         {/* ✅ Niveau académique en 2 étapes */}

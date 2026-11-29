@@ -120,3 +120,28 @@ describe('StepDormitory — Pépinière (régression P-30)', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe('StepDormitory — messages en français (P-29)', () => {
+  test('échec du chargement : message, titre et actions en français', async () => {
+    axios.get.mockRejectedValue(new Error('réseau indisponible (fictif)'));
+    rendre();
+
+    expect(await screen.findByRole('heading', { name: 'Erreur de connexion' })).toBeInTheDocument();
+    expect(screen.getByText(/impossible de charger les dortoirs/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /précédent/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
+  });
+
+  test('réponse de format inattendu : message en français', async () => {
+    axios.get.mockResolvedValue({ data: { inattendu: true } });
+    rendre();
+
+    expect(await screen.findByText(/réponse inattendue du serveur/i)).toBeInTheDocument();
+  });
+
+  test('chargement et capacité annoncés en français', async () => {
+    rendre();
+    expect(screen.getByText(/chargement des dortoirs disponibles/i)).toBeInTheDocument();
+    expect((await screen.findAllByText('places disponibles')).length).toBe(DORTOIRS.length);
+  });
+});

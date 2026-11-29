@@ -2,6 +2,7 @@
 import jsPDF from 'jspdf';
 // Version réduite du logo (480 px) réservée au PDF : l'original (2517 px) produisait une fiche d'environ 15 Mo
 import logoAnnour from '../images/annour-logo-pdf.png';
+import { EDITION, sansAccents } from '../edition';
 
 const PDFGenerator = {
   generateRegistrationPDF: (data, qrCodeUrl) => {
@@ -106,7 +107,7 @@ try {
 
     doc.setFontSize(28);
     doc.setTextColor(...colors.accent);
-    doc.text('8.0', pageWidth / 2, 28, { align: 'center' });
+    doc.text(EDITION.numero, pageWidth / 2, 28, { align: 'center' });
 
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(15);
@@ -273,9 +274,9 @@ try {
 
     // Liste des informations
     const importantInfo = [
-      { label: 'Dates', value: 'Du mercredi 23 au mardi 29 Decembre 2026' },
-      { label: 'Lieu', value: 'Bingerville' },
-      { label: 'Heure d\'arrivee', value: 'Mercredi 23 Decembre a partir de 14h00' },
+      { label: 'Dates', value: sansAccents(EDITION.periodeLongue) },
+      { label: 'Lieu', value: EDITION.lieu },
+      { label: 'Heure d\'arrivee', value: sansAccents(EDITION.arrivee) },
       { label: 'A apporter', value: 'Effets personnels, vetements, toilette, Coran, cahier' },
       { label: 'QR Code', value: 'Presentez cette fiche a l\'entree le jour J' },
       { label: 'Contacts', value: "+225 0545844135/ +225 0142080535 / +2250787944973" },
