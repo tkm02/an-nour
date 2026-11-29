@@ -93,7 +93,8 @@ const FeedbackPage = () => {
       alert('Merci pour votre avis !');
       navigate('/');
     } catch (error) {
-      console.error('Error submitting feedback:', error);
+      // Journal réservé au développement (B-36)
+      if (process.env.NODE_ENV === 'development') console.error('Error submitting feedback:', error);
       alert('Une erreur est survenue. Veuillez réessayer.');
     } finally {
       setIsSubmitting(false);

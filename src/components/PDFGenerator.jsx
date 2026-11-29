@@ -8,7 +8,6 @@ const PDFGenerator = {
   generateRegistrationPDF: (data, qrCodeUrl) => {
     const doc = new jsPDF();
 
-    // console.log('📄 Génération PDF avec données:', data);
 
     // Configuration
     const pageWidth = doc.internal.pageSize.width;
@@ -134,7 +133,6 @@ try {
         doc.rect(pageWidth - margin - 48, yPos + 5, 40, 40, 'S');
       } catch (error) {
         throw error;
-        // console.error('Erreur QR:', error);
       }
     }
 
@@ -327,7 +325,6 @@ try {
       { align: 'center' }
     );
 
-    // console.log('✅ PDF généré avec succès');
 
     // Télécharger
     const filename = `Fiche-Inscription-AnNour-${matricule}.pdf`;
