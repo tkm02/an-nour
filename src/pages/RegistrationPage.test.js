@@ -87,7 +87,7 @@ describe("RegistrationPage — écran préalable et fermeture", () => {
   it("inscriptions closes (open=false) : écran dédié sans formulaire", async () => {
     service.chargerStatutInscriptions.mockResolvedValue({ open: false, fee: 6000, close_at: "2026-12-02T23:59:59+00:00" });
     render(<RegistrationPage delaiMinimalMs={0} />);
-    expect(await screen.findByText("Les inscriptions sont closes pour cette édition.")).toBeInTheDocument();
+    expect(await screen.findByText("Les inscriptions ne sont pas ouvertes pour le moment.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Oui, j'étais inscrit/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Inscriptions ouvertes jusqu'au/)).not.toBeInTheDocument();
   });
@@ -178,7 +178,7 @@ describe("RegistrationPage — réinscription", () => {
     );
     await allerALaRecherche();
     cliquer("Rechercher");
-    expect(await screen.findByText("Les inscriptions sont closes pour cette édition.")).toBeInTheDocument();
+    expect(await screen.findByText("Les inscriptions ne sont pas ouvertes pour le moment.")).toBeInTheDocument();
   });
 
   it("validation : téléphone obligatoire, focus sur le premier champ en erreur", async () => {
