@@ -21,4 +21,4 @@
 | P-S2 | 🟠 | Preset d'upload non signé utilisable par n'importe qui | restrictions Cloudinary + surveillance du quota |
 | P-S3 | 🟠 | Workflow : Node 18 (fin de vie), `npm install`, tests en `continue-on-error`, pas de gitleaks, `amondnet/vercel-action@v25` non épinglé par SHA | **traité** (ADR 0002 du Backend ; vague 1 de dette, 2026-11-19) : Node 22, `npm ci`, gitleaks, action épinglée, tests bloquants (P-01) |
 | P-S4 | ✅ | ~~`localStorage` contenant des données de santé non effacé en cas d'abandon du parcours~~ : résolu au lot 2 (santé gardée en mémoire, `sessionStorage` sans santé, ancienne clé supprimée) ; constaté par la revue de sécurité des lots 3-4 (2026-11-28) | — |
-| P-S5 | 🟡 | SDK serveur `cloudinary` dans les dépendances d'une application navigateur | retirer s'il est inutilisé |
+| P-S5 | 🟡 | SDK serveur `cloudinary` dans les dépendances d'une application navigateur | **retiré** (P-08, vague 3, 2026-11-29) |
