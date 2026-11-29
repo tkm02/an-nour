@@ -28,3 +28,20 @@ describe('resolveApiUrl (P-19)', () => {
     );
   });
 });
+
+describe('resolveApiUrlStricte (P-31) : règle unique des clients fetch', () => {
+  const { resolveApiUrlStricte } = require('./config');
+  test('production : HTTPS obligatoire, variable obligatoire', () => {
+    expect(resolveApiUrlStricte({ REACT_APP_API_URL: 'https://api.exemple.test/', NODE_ENV: 'production' })).toBe(
+      'https://api.exemple.test'
+    );
+    expect(() => resolveApiUrlStricte({ REACT_APP_API_URL: 'http://api.exemple.test', NODE_ENV: 'production' })).toThrow();
+    expect(() => resolveApiUrlStricte({ NODE_ENV: 'production' })).toThrow();
+  });
+  test('hors production : repli local, HTTP accepté', () => {
+    expect(resolveApiUrlStricte({ NODE_ENV: 'test' })).toBe(URL_API_DEVELOPPEMENT);
+    expect(resolveApiUrlStricte({ REACT_APP_API_URL: 'http://localhost:8000', NODE_ENV: 'development' })).toBe(
+      'http://localhost:8000'
+    );
+  });
+});

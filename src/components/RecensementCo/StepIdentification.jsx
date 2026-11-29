@@ -57,7 +57,8 @@ const StepIdentification = ({
           Étiez-vous membre du comité d'organisation l'an passé ?
           <span className="rco-requis" aria-hidden="true"> *</span>
         </legend>
-        <div className="rco-options">
+        {/* aria-invalid porté par le groupe (non pris en charge par le rôle radio) — P-33 */}
+        <div className="rco-options" role="radiogroup" aria-invalid={idAncienErreur ? true : undefined}>
           {REPONSES.map((option, index) => (
             <label key={option.valeur} className="rco-option">
               <input

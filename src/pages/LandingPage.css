@@ -130,6 +130,10 @@
 }
 
 /* Footer */
+.footer :focus-visible {
+  outline-color: var(--an-neutral-0); /* fond sombre (P-28) */
+}
+
 .footer {
   background: linear-gradient(135deg, var(--primary-blue), var(--dark-gray));
   color: var(--white);
@@ -181,7 +185,6 @@
 .footer-link {
   background: none;
   border: none;
-  outline: none;
   color: #fff;
   font-size: 0.9375rem;
   font-weight: 400;
@@ -365,7 +368,6 @@
 .nav-link {
   background: none;
   border: none;
-  outline: none;
   appearance: none;
   padding: 0;
 }
@@ -406,7 +408,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.75rem;
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   color: white;
   font-size: 0.9375rem;
   font-weight: 600;

@@ -28,6 +28,7 @@ import { formaterCloture, inscriptionsCloses } from "../utils/inscription/statut
 import { migrerAncienneInscription } from "../utils/inscription/stockage";
 import { formulairePhoto, PHOTO_VIDE, photoDepuisFiche } from "../utils/inscription/photo";
 import "./RegistrationPage.css";
+import { EDITION } from "../edition";
 
 // L'API refuse une recherche moins de 3 s après l'émission du jeton du formulaire : marge de sécurité
 const DELAI_MINIMAL_MS = 3500;
@@ -63,7 +64,6 @@ const formulaireInitial = () => ({
 const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
-  const registrationType = "single";
 
   const [formData, setFormData] = useState(formulaireInitial);
 
@@ -370,7 +370,6 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
         return (
           <StepPayment
             data={formData}
-            registrationType={registrationType}
             onNext={handleNext}
             onPrevious={handlePrevious}
             jetonReinscription={reinscription?.jeton || null}
@@ -499,7 +498,7 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
             <span>Retour</span>
           </button>
           <div className="header-title">
-            <h1>Inscription An-Nour 8.0</h1>
+            <h1>Inscription {EDITION.nom}</h1>
             {phase === "formulaire" && !inscriptionsCloses(statut) && (
               <p className="step-indicator">
                 Étape {currentStep} sur {steps.length}

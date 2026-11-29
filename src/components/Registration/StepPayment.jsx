@@ -1,10 +1,9 @@
 // src/components/Registration/StepPayment.jsx
 import React, { useRef, useState } from "react";
-import axios from "axios";
 import "./StepPayment.css";
 import { uploadToCloudinary } from "../../utils/cloudinaryUpload";
 import { getApiErrorMessage } from "../../utils/apiErrors";
-import { API_URL } from "../../config";
+import { envoyerInscription as envoyerInscriptionApi, verifierRecu } from "../../services/api";
 import { completerInscription, ecrireInscription, inscriptionComplete } from "../../utils/inscription/stockage";
 import {
   construireInscription,
@@ -17,7 +16,6 @@ const StepPayment = ({
   data,
   onNext,
   onPrevious,
-  registrationType = "single",
   // Réinscription (TAF lot 2) : jeton en mémoire uniquement, renouvelé automatiquement s'il a expiré
   jetonReinscription = null,
   onRenouvelerReinscription,
@@ -40,16 +38,9 @@ const StepPayment = ({
   const envoiEnCours = useRef(false);
   // const [registrationResponse, setRegistrationResponse] = useState(null);
 
-  const calculateTotalAmount = () => {
-    if (registrationType === "multiple" && data.children) {
-      return data.children.length * 7000;
-    }
-    return 7000;
-  };
-
-  const totalAmount = calculateTotalAmount();
-  const numberOfParticipants =
-    registrationType === "multiple" ? data.children?.length || 0 : 1;
+  // Inscription individuelle uniquement : l'ancienne branche « multiple » (enfants) n'était jamais utilisée (P-22) ;
+  // tarif inchangé (P-20)
+  const totalAmount = 7000;
   // const wavePaymentUrl = `https://pay.wave.com/m/M_ci_EG_sCkR022Up/c/ci/?amount=${totalAmount}`;
   const wavePaymentUrl = `https://pay.wave.com/m/M_ci_yHETaU64Fenl/c/ci/?amount=${totalAmount}`;
 
@@ -68,24 +59,10 @@ const StepPayment = ({
 
       setOcrProgress(20);
 
-      const response = await axios.post(
-        `${API_URL}/api/v1/registrations/verify-receipt`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-          params: {
-            expected_amount: totalAmount,
-          },
-          onUploadProgress: (progressEvent) => {
-            const progress = Math.round(
-              (progressEvent.loaded * 80) / progressEvent.total
-            );
-            setOcrProgress(20 + progress);
-          },
-        }
-      );
+      const response = await verifierRecu(formData, totalAmount, (progressEvent) => {
+        const progress = Math.round((progressEvent.loaded * 80) / progressEvent.total);
+        setOcrProgress(20 + progress);
+      });
 
       setOcrProgress(100);
 
@@ -202,11 +179,9 @@ const StepPayment = ({
 
   // Envoi final de l'inscription (aussi utilisé par « Réessayer » : ne relance jamais le paiement Wave)
   const envoyerInscription = (jeton) =>
-    axios.post(
-      `${API_URL}/api/v1/registrations`,
+    envoyerInscriptionApi(
       // Identité, dortoir et santé lus en mémoire ; preuve de paiement lue dans le stockage de l'onglet
-      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo)),
-      { headers: { "Content-Type": "application/json" } }
+      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo))
     );
 
   const handleConfirmPayment = async () => {
@@ -290,33 +265,16 @@ const StepPayment = ({
           </div>
 
           <div className="summary-body">
-            {registrationType === "single" ? (
-              <>
-                <div className="summary-item">
-                  <span className="label">Participant</span>
-                  <span className="value">
-                    {data.personalInfo.prenom} {data.personalInfo.nom}
-                  </span>
-                </div>
-                <div className="summary-item">
-                  <span className="label">Dortoir</span>
-                  <span className="value">{data.dormitoryInfo.dortoir}</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="summary-item">
-                  <span className="label">Parent/Tuteur</span>
-                  <span className="value">
-                    {data.parent.prenom} {data.parent.nom}
-                  </span>
-                </div>
-                <div className="summary-item">
-                  <span className="label">Enfants</span>
-                  <span className="value">{numberOfParticipants}</span>
-                </div>
-              </>
-            )}
+            <div className="summary-item">
+              <span className="label">Participant</span>
+              <span className="value">
+                {data.personalInfo.prenom} {data.personalInfo.nom}
+              </span>
+            </div>
+            <div className="summary-item">
+              <span className="label">Dortoir</span>
+              <span className="value">{data.dormitoryInfo.dortoir}</span>
+            </div>
           </div>
 
           <div className="summary-total">

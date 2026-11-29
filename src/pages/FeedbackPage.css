@@ -1,12 +1,5 @@
 /* Fonts driven by index.css (Inter) */
 
-:root {
-  /* Local overrides for green theme based on LandingPage.css */
-  --primary-green: #0f766e;
-  --secondary-green: #14b8a6;
-  --lime-accent: #a3e635;
-}
-
 .feedback-page {
   min-height: 100vh;
   padding: 80px 20px;
@@ -102,7 +95,6 @@ input[type="range"] {
   height: 6px;
   border-radius: 3px;
   background: #ccfbf1;
-  outline: none;
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
@@ -200,7 +192,6 @@ textarea, input[type="text"] {
 }
 
 textarea:focus, input[type="text"]:focus {
-  outline: none;
   border-color: var(--primary-green);
   background: white;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
@@ -213,7 +204,7 @@ textarea {
 
 /* Submit Button */
 .submit-btn {
-  background: linear-gradient(135deg, var(--primary-green) 0%, var(--secondary-green) 100%);
+  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
   color: white;
   border: none;
   padding: 18px 30px;

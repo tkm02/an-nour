@@ -19,6 +19,18 @@ export const resolveApiUrl = ({ REACT_APP_API_URL, NODE_ENV } = {}) => {
   return URL_API_DEVELOPPEMENT;
 };
 
+/**
+ * Variante stricte des clients fetch (recensement CO, réinscription) : mêmes règles, plus HTTPS obligatoire en
+ * production (données personnelles et de santé). Source unique de la règle (P-31).
+ */
+export const resolveApiUrlStricte = (env = {}) => {
+  const url = resolveApiUrl(env);
+  if (env.NODE_ENV === "production" && !/^https:\/\/[^/\s]+/i.test(url)) {
+    throw new Error("Configuration invalide : REACT_APP_API_URL doit être une URL HTTPS en production.");
+  }
+  return url;
+};
+
 // Lecture explicite des deux variables : Create React App les remplace par leur valeur au build
 export const API_URL = resolveApiUrl({
   REACT_APP_API_URL: process.env.REACT_APP_API_URL,

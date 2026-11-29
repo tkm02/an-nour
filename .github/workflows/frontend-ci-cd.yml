@@ -50,7 +50,6 @@ jobs:
           REACT_APP_API_URL: ${{ secrets.REACT_APP_API_URL }}
           REACT_APP_CLOUDINARY_CLOUD_NAME: ${{ secrets.REACT_APP_CLOUDINARY_CLOUD_NAME }}
           REACT_APP_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.REACT_APP_CLOUDINARY_UPLOAD_PRESET }}
-          REACT_APP_CLOUDINARY_API_KEY: ${{ secrets.REACT_APP_API_KEY }}
 
       - name: 🛡️ Dependency audit (report only)
         continue-on-error: true

@@ -1,7 +1,7 @@
 // src/services/inscription.js
 // Appels publics liés à l'inscription des séminaristes via le client commun (fetch, /api/v1, erreurs typées).
-// Contrat : dépôt Backend, docs/features/reinscription-seminaristes.md. L'envoi final (POST /registrations) reste
-// dans StepPayment.jsx (axios, parcours existant).
+// Contrat : dépôt Backend, docs/features/reinscription-seminaristes.md. L'envoi final (POST /registrations) passe
+// par services/api.js (axios, parcours existant, P-09).
 
 import { requete } from "./clientApi";
 

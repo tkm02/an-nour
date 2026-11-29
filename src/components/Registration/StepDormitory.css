@@ -108,12 +108,13 @@
   font-weight: 600;
 }
 
-.availability-status.available {
+/* Classes alignées sur celles posées par StepDormitory.jsx (P-26) */
+.availability-status.disponible {
   background: rgba(163, 230, 53, 0.2);
   color: #365314;
 }
 
-.availability-status.full {
+.availability-status.indisponible {
   background: rgba(239, 68, 68, 0.2);
   color: #991b1b;
 }

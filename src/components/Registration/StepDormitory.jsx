@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import "./StepDormitory.css";
-import { API_URL } from "../../config";
+import { chargerDortoirs } from "../../services/api";
 
 // Dortoirs Pépinière (5–11 ans) identifiés par leur CODE, stable côté API (« PEPINIERE-G » / « PEPINIERE-F ») :
 // les libellés (« Pépinière – Garçons/Filles ») ne doivent pas servir à la sélection (bug P-30).
@@ -20,12 +19,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
         setApiError("");
         setError(""); // Clear previous errors
 
-        const response = await axios.get(
-          `${API_URL}/api/v1/registrations/dortoirs`,
-          {
-            params: { sexe: sexe },
-          }
-        );
+        const response = await chargerDortoirs(sexe);
 
 
         let dortoirsData = [];
@@ -40,7 +34,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
           dortoirsData = response.data.data;
         } else {
           setApiError(
-            "Invalid data format from server. Please contact support."
+            "Réponse inattendue du serveur. Réessayez plus tard ou contactez l'organisation."
           );
           setLoading(false);
           return;
@@ -51,7 +45,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
       } catch (err) {
         setApiError(
           err.response?.data?.message ||
-            "Unable to load dormitories. Please try again."
+            "Impossible de charger les dortoirs. Vérifiez votre connexion puis réessayez."
         );
         setLoading(false);
         setDortoirs([]);
@@ -102,7 +96,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
 
     if (available <= 0) {
       setError(
-        `The dormitory "${dortoir.name}" is full. Please choose another.`
+        `Le dortoir « ${dortoir.name} » est complet. Veuillez en choisir un autre.`
       );
       return;
     }
@@ -130,7 +124,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!data.dortoir) {
-      setError("Please select a dormitory");
+      setError("Veuillez sélectionner un dortoir.");
       return;
     }
     onNext();
@@ -141,7 +135,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
       <div className="step-form">
         <div className="loading-spinner">
           <div className="spinner"></div>
-          <p>Loading available dormitories...</p>
+          <p>Chargement des dortoirs disponibles…</p>
         </div>
       </div>
     );
@@ -152,7 +146,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
       <div className="step-form">
         <div className="error-container">
           <div className="error-icon">⚠️</div>
-          <h3>Connection Error</h3>
+          <h3>Erreur de connexion</h3>
           <p>{apiError}</p>
           <div className="form-actions">
             <button
@@ -161,14 +155,14 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
               style={{ margin: "0 5px" }}
               onClick={onPrevious}
             >
-              ← Previous
+              ← Précédent
             </button>
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => window.location.reload()}
             >
-              Retry
+              Réessayer
             </button>
           </div>
         </div>
@@ -292,7 +286,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
                     <div className="capacity-text">
                       <span className="available-count">{available}</span>
                       <span className="capacity-total">/{capacity}</span>
-                      <span className="capacity-label">places disponible</span>
+                      <span className="capacity-label">places disponibles</span>
                     </div>
 
                     <div className="capacity-bar">
