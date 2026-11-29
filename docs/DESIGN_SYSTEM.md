@@ -11,6 +11,10 @@ Couleurs `--primary-blue #1e3a8a`, `--secondary-blue #3b82f6`, `--light-blue #60
 **sarcelle/vert**, écrite en dur dans les CSS de composants). Les variables d'espacement, d'ombre et de rayon sont
 une bonne base à conserver.
 
+Depuis la vague 2 de dette (P-26, 2026-11-29), `src/index.css` définit aussi les tokens communs `--an-*` et les
+alias d'état `--error`, `--success`, `--warning` (→ `--an-error`, `--an-success`, `--an-warning`), jusque-là utilisés
+sans être définis. Contrôle automatique : `src/styles.test.js` (toute variable utilisée sans repli est définie).
+
 ## 2. Couleurs écrites en dur
 | Couleur | Occurrences | Où | Token cible proposé |
 |---|---|---|---|

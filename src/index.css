@@ -1,6 +1,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 :root {
+/* Palette commune An-Nour (tokens --an-*, dépôt Backend docs/DESIGN_SYSTEM.md) */
+--an-green-500: #a6c33c;
+--an-blue-900: #143264;
+--an-teal-700: #0f766e;
+--an-success: #15803d;
+--an-warning: #b45309;
+--an-error: #b91c1c;
+--an-neutral-0: #ffffff;
+--an-neutral-50: #f9fafb;
+--an-neutral-200: #e5e7eb;
+--an-neutral-500: #6b7280;
+--an-neutral-800: #333333;
+
+/* États (utilisés par les étapes Identité et Paiement ; jusqu'ici non définis, P-26) */
+--error: var(--an-error);
+--success: var(--an-success);
+--warning: var(--an-warning);
+
 /* Couleurs principales de l'affiche An-Nour */
 --primary-blue: #1e3a8a;
 --secondary-blue: #3b82f6;
@@ -182,6 +200,14 @@ color: #065f46;
 background: #dbeafe;
 border: 1px solid #3b82f6;
 color: #1e3a8a;
+}
+
+/* Avertissement (étape Paiement ; classe jusqu'ici sans style, P-26) : texte --an-warning 4,8:1 sur --an-neutral-50 */
+.alert-warning {
+background: var(--an-neutral-50);
+border: 1px solid var(--an-warning);
+border-left-width: 4px;
+color: var(--an-warning);
 }
 
 /* Spinner */
