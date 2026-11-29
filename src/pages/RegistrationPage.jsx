@@ -64,7 +64,6 @@ const formulaireInitial = () => ({
 const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
-  const registrationType = "single";
 
   const [formData, setFormData] = useState(formulaireInitial);
 
@@ -371,7 +370,6 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
         return (
           <StepPayment
             data={formData}
-            registrationType={registrationType}
             onNext={handleNext}
             onPrevious={handlePrevious}
             jetonReinscription={reinscription?.jeton || null}

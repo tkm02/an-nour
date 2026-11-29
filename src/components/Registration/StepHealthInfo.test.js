@@ -88,3 +88,10 @@ describe("StepHealthInfo — libellés associés (P-28)", () => {
     expect(screen.getByRole("textbox", { name: "Décrivez vos antécédents médicaux" })).toHaveAccessibleDescription(/Asthme, diabète/);
   });
 });
+
+describe("StepHealthInfo — longueur des textes (P-22)", () => {
+  it("les zones de texte sont limitées à la longueur acceptée par l'API (2000)", () => {
+    render(<Etape initial={{ allergie: "Arachide (fictif)", antecedentMedical: "Asthme (fictif)" }} onNext={jest.fn()} />);
+    screen.getAllByRole("textbox").forEach((zone) => expect(zone).toHaveAttribute("maxLength", "2000"));
+  });
+});

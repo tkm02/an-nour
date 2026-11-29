@@ -142,7 +142,8 @@ try {
     doc.setFont('helvetica', 'bold');
     doc.text('MATRICULE', margin + 10, yPos + 15);
 
-    const matricule = getValue(data, 'matricule') || getValue(data, 'dormitoryInfo.matricule');
+    // Repli sur le matricule de l'étape Dortoir, jusqu'ici inatteignable ('N/A' par défaut) (P-22)
+    const matricule = getValue(data, 'matricule', '') || getValue(data, 'dormitoryInfo.matricule');
     doc.setFontSize(18);
     doc.setTextColor(...colors.primary);
     doc.text(matricule, margin + 10, yPos + 28);
@@ -234,8 +235,14 @@ try {
     doc.setTextColor(...colors.dark);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
+    // Textes de santé ramenés à une ligne dans le cadre (« ... » si tronqués) au lieu de déborder de la page (P-22)
+    const largeurSante = pageWidth - 2 * margin - 20;
+    const uneLigne = (texte) => {
+      const lignes = doc.splitTextToSize(String(texte), largeurSante);
+      return lignes.length > 1 ? `${lignes[0].trimEnd()}...` : lignes[0];
+    };
     const allergie = getValue(data, 'healthInfo.allergie');
-    doc.text(allergie, margin + 10, yPos + 6);
+    doc.text(uneLigne(allergie), margin + 10, yPos + 6);
 
     // Antecedent
     doc.setTextColor(...colors.gray);
@@ -246,7 +253,7 @@ try {
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     const antecedent = getValue(data, 'healthInfo.antecedentMedical');
-    doc.text(antecedent, margin + 10, yPos + 18);
+    doc.text(uneLigne(antecedent), margin + 10, yPos + 18);
 
     // ===== INFORMATIONS IMPORTANTES (NOUVEAU) =====
 

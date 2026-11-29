@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { CONSENTEMENT_SANTE_REQUIS, santeRenseignee } from '../../utils/inscription/sante';
+
 import './StepHealthInfo.css';
+
+// Longueur maximale acceptée par l'API pour chaque texte de santé (LongText : 2000 caractères) (P-22)
+export const LONGUEUR_MAX_SANTE = 2000;
 
 const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
   const [customAllergie, setCustomAllergie] = useState(data.allergie !== 'RAS');
@@ -100,6 +104,7 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
                 onChange={(e) => modifierSante({ allergie: e.target.value })}
                 placeholder="Décrivez vos allergies (alimentaires, médicamenteuses, etc.)"
                 className="form-textarea"
+                maxLength={LONGUEUR_MAX_SANTE}
                 aria-label="Décrivez vos allergies"
                 aria-describedby="sante-allergies-aide"
               />
@@ -146,6 +151,7 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
                 onChange={(e) => modifierSante({ antecedentMedical: e.target.value })}
                 placeholder="Décrivez vos antécédents médicaux"
                 className="form-textarea"
+                maxLength={LONGUEUR_MAX_SANTE}
                 aria-label="Décrivez vos antécédents médicaux"
                 aria-describedby="sante-antecedents-aide"
               />
