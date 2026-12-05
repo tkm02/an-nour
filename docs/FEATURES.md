@@ -16,6 +16,7 @@
 | Inscription des visiteurs | `/visiteurs` | `VisitorRegistrationPage.jsx` | `POST /visiteurs` | aucun | partiel |
 | Avis | `/avis` | `FeedbackPage.jsx` | `POST /feedback` | aucun | partiel |
 | Recensement des membres du CO (lien diffusé aux membres, sans lien public) | `/recensement-co` | `pages/RecensementCoPage.jsx`, `components/RecensementCo/*`, `services/recensementCo.js`, `utils/recensementCo/*` | `GET /co/configuration`, `POST /co/identification`, `POST /co/fiche`, `POST /co/photo` | Jest (logique, service, parcours) | nouveau — recette navigateur à faire |
+| Réservation de stand (exposants ; lien en pied de page d'accueil) | `/stands` | `pages/StandsPage.jsx`, `services/stands.js`, `utils/stands/validation.js` (composants et styles du recensement CO) | `GET /stands/configuration`, `POST /stands`, `POST /stands/logo` | Jest (validation, parcours) | nouveau — fermé tant que `STANDS_OPEN=false` ; texte de consentement à valider ; recette navigateur à faire |
 
 Comportement attendu côté API lorsque les inscriptions sont closes (`REGISTRATIONS_OPEN=false`) : refus de
 `POST /registrations` pour le public — affichage côté site **à vérifier** (`GET /registrations/status` n'est pas

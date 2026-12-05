@@ -207,6 +207,9 @@ const LandingPage = () => {
   <li>
     <button type="button" className="footer-link" onClick={() => navigate("/avis")}>Donner votre avis</button>
   </li>
+  <li>
+    <button type="button" className="footer-link" onClick={() => navigate("/stands")}>Réserver un stand</button>
+  </li>
 </ul>
 
             </div>

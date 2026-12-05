@@ -1,0 +1,23 @@
+/* Fiche de réservation de stand : styles propres à la page ; le reste vient de RecensementCoPage.css (.rco-*). */
+
+.stand-radios {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.stand-reference {
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.stand-avertissement {
+  font-weight: 600;
+}
+
+.rco-champ input[type='file'] {
+  max-width: 100%;
+  font-size: 0.95rem;
+}

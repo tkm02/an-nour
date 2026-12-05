@@ -4,6 +4,15 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — réservation de stand (lot 6, 2026-12-04)
+- Page `/stands` « Fiche de réservation de stand » : nom et prénoms, entreprise / activité, domaine (liste, précision
+  pour « Autre »), téléphone / WhatsApp, email (facultatif), nombre de stands, personnes accompagnant le titulaire,
+  description, besoin en électricité, logo facultatif (envoyé à l'API après la demande), consentement. Référence de
+  demande affichée ; aucun tarif (confirmés par l'organisation). Lien « Réserver un stand » en pied de page.
+- Formulaire fermé tant que l'API ne l'ouvre pas (`STANDS_OPEN`) ; champ piège, jeton de formulaire, messages
+  d'erreur du recensement CO (doublon de téléphone, formulaire expiré, limitation). **Texte de consentement à valider.**
+- `services/recensementCo.js` : la fonction de requête est exportée pour être partagée.
+
 ### Ajouté — consentement santé (TAF lot 4, 2026-11-28)
 - Inscription et réinscription : case de consentement obligatoire à l'étape santé dès qu'une allergie ou un
   antécédent est déclaré (y compris pré-rempli depuis l'an dernier), accord du parent ou tuteur pour un mineur ;
