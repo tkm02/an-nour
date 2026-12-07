@@ -67,5 +67,6 @@ test("logo : formats et taille", () => {
   expect(verifierLogo(null)).toBe("");
   expect(verifierLogo({ type: "image/png", size: 1000 })).toBe("");
   expect(verifierLogo({ type: "image/gif", size: 1000 })).toMatch(/Format/);
-  expect(verifierLogo({ type: "image/jpeg", size: 6 * 1024 * 1024 })).toMatch(/5 Mo/);
+  expect(verifierLogo({ type: "image/jpeg", size: 6 * 1024 * 1024 })).toBe(""); // compressé avant l'envoi
+  expect(verifierLogo({ type: "image/jpeg", size: 26 * 1024 * 1024 })).toMatch(/25 Mo/);
 });

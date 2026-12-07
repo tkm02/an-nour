@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Champ from "../components/RecensementCo/Champ";
+import PhotoField from "../components/RecensementCo/PhotoField";
 import { EDITION } from "../edition";
 import { chargerConfigurationStands, envoyerDemandeStand, envoyerLogoStand } from "../services/stands";
 import { ErreurApi, interpreterErreur, interpreterErreurPhoto } from "../utils/recensementCo/erreurs";
-import { CHAMPS, construireCorps, validerDemande, VALEURS_INITIALES, verifierLogo } from "../utils/stands/validation";
+import { compresserLogo } from "../utils/stands/logo";
+import { CHAMPS, construireCorps, validerDemande, VALEURS_INITIALES } from "../utils/stands/validation";
 import "./RecensementCoPage.css";
 import "./StandsPage.css";
 
@@ -19,12 +21,31 @@ export const TEXTE_CONSENTEMENT =
 
 const CONFIG_INITIALE = { etat: "chargement", donnees: null, message: "" };
 
+// Champ du logo : celui de la photo du recensement CO, avec aperçu du logo entier tel qu'imprimé sur le badge
+const TEXTES_LOGO = {
+  aide: "JPEG, PNG ou WEBP. Il sera imprimé en entier sur fond blanc sur votre badge d'exposant, comme dans l'aperçu.",
+  fichier: "Fichier du logo",
+  choisir: "Choisir un logo",
+  changer: "Changer de logo",
+  retirer: "Retirer le logo",
+  preparation: "Préparation du logo…",
+  prete: (taille) => `Logo prêt (${taille}).`,
+  erreur: "Impossible de préparer ce logo. Choisissez une autre image.",
+  apercu: "Aperçu du logo choisi",
+};
+
+const LOGO_VIDE = (
+  <div className="stand-logo-vide" role="img" aria-label="Aucun logo choisi">
+    <span aria-hidden="true">Votre logo</span>
+  </div>
+);
+
 const StandsPage = () => {
   const [config, setConfig] = useState(CONFIG_INITIALE);
   const [valeurs, setValeurs] = useState(VALEURS_INITIALES);
   const [erreurs, setErreurs] = useState({});
   const [logo, setLogo] = useState(null);
-  const [erreurLogo, setErreurLogo] = useState("");
+  const [preparationLogo, setPreparationLogo] = useState(false);
   const [envoi, setEnvoi] = useState({ enCours: false, message: "" });
   const [resultat, setResultat] = useState(null);
   const piege = useRef(null);
@@ -55,17 +76,9 @@ const StandsPage = () => {
     if (erreurs[champ]) setErreurs((e) => ({ ...e, [champ]: "" }));
   };
 
-  const choisirLogo = (evenement) => {
-    const fichier = evenement.target.files && evenement.target.files[0];
-    const message = verifierLogo(fichier);
-    setErreurLogo(message);
-    setLogo(message ? null : fichier || null);
-    if (message) evenement.target.value = "";
-  };
-
   const envoyer = async (evenement) => {
     evenement.preventDefault();
-    if (envoi.enCours) return;
+    if (envoi.enCours || preparationLogo) return;
     const trouvees = validerDemande(valeurs, config.donnees || {});
     setErreurs(trouvees);
     if (Object.keys(trouvees).length) {
@@ -229,10 +242,23 @@ const StandsPage = () => {
           </fieldset>
           {erreurs.electricite && <p className="rco-message-erreur" id="stand-electricite-erreur">{erreurs.electricite}</p>}
         </div>
-        <Champ id="stand-logo" libelle="Logo de l'entreprise / activité" facultatif erreur={erreurLogo}
-          aide="JPEG, PNG ou WEBP, 5 Mo au plus. Imprimé sur votre badge.">
-          {(attributs) => <input {...attributs} type="file" accept="image/jpeg,image/png,image/webp" onChange={choisirLogo} />}
-        </Champ>
+      </fieldset>
+
+      <fieldset className="rco-section">
+        <legend>
+          Logo de l'entreprise / activité <span className="rco-facultatif">(facultatif)</span>
+        </legend>
+        <PhotoField
+          id="stand-logo"
+          fichier={logo}
+          onChoisir={setLogo}
+          onRetirer={() => setLogo(null)}
+          onPreparation={setPreparationLogo}
+          preparer={compresserLogo}
+          textes={TEXTES_LOGO}
+          ajustement="contain"
+          vide={LOGO_VIDE}
+        />
       </fieldset>
 
       <div className={`rco-consentement${erreurs.consentement ? " rco-champ-erreur" : ""}`}>
@@ -252,8 +278,8 @@ const StandsPage = () => {
       )}
       <div className="rco-actions">
         <button type="submit" className={`rco-bouton rco-bouton-principal${envoi.enCours ? " rco-bouton-occupe" : ""}`}
-          disabled={envoi.enCours}>
-          {envoi.enCours ? "Envoi en cours…" : "Envoyer ma demande"}
+          disabled={envoi.enCours || preparationLogo}>
+          {envoi.enCours ? "Envoi en cours…" : preparationLogo ? "Préparation du logo…" : "Envoyer ma demande"}
         </button>
       </div>
     </form>

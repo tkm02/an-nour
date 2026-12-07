@@ -17,7 +17,18 @@
   font-weight: 600;
 }
 
-.rco-champ input[type='file'] {
-  max-width: 100%;
-  font-size: 0.95rem;
+/* Cadre vide du logo (aperçu 3:4 du champ photo partagé, mode « contain ») */
+.stand-logo-vide {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  border: 2px dashed var(--rco-bordure);
+  border-radius: inherit;
+  background: #ffffff;
+  color: var(--rco-neutre-500, #6b7280);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
 }

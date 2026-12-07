@@ -5,7 +5,8 @@
 import { normaliserTelephone, validerTelephone } from "../commun/telephone";
 
 export const TYPES_LOGO = ["image/jpeg", "image/png", "image/webp"];
-export const TAILLE_MAX_LOGO = 5 * 1024 * 1024;
+// Fichier choisi, avant compression dans le navigateur (utils/stands/logo.js) ; l'API reçoit au plus 5 Mo.
+export const TAILLE_MAX_LOGO_ORIGINAL = 25 * 1024 * 1024;
 export const DEBUT_DANGEREUX = /^\s*[=+\-@]/;
 
 export const VALEURS_INITIALES = {
@@ -87,10 +88,10 @@ export const construireCorps = (v, config, sitePiege = "") => ({
   site_web: sitePiege || null,
 });
 
-/** Message d'erreur (ou "") pour le logo choisi. */
+/** Message d'erreur (ou "") pour le logo choisi, avant sa compression. */
 export const verifierLogo = (fichier) => {
   if (!fichier) return "";
   if (!TYPES_LOGO.includes(fichier.type)) return "Format non accepté : JPEG, PNG ou WEBP.";
-  if (fichier.size > TAILLE_MAX_LOGO) return "Logo trop lourd (5 Mo maximum).";
+  if (fichier.size > TAILLE_MAX_LOGO_ORIGINAL) return "Logo trop lourd (25 Mo maximum avant compression).";
   return "";
 };
