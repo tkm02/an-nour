@@ -4,6 +4,18 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — stands : logo avec aperçu, accès depuis l'accueil (2026-12-05)
+- Fiche `/stands` : le logo utilise le champ photo du recensement CO (`PhotoField`). L'exposant voit son logo entier
+  sur fond blanc, comme sur le badge, et peut le changer ou le retirer. Le logo est compressé dans le navigateur
+  (`utils/stands/logo.js`, JPEG, métadonnées supprimées), et l'envoi est bloqué pendant cette préparation. Le fichier
+  choisi peut peser jusqu'à 25 Mo ; l'API reçoit au plus 5 Mo.
+- `PhotoField` : options facultatives `id`, `textes`, `ajustement` (`contain`), `vide` et `preparer`. Sans ces
+  options, le recensement CO et l'inscription gardent le même comportement.
+- Accueil : bouton « Réserver un stand » dans le menu (contour, à côté de « S'inscrire »), qui ouvre `/stands`.
+  Nouvelle section « Exposez au séminaire » (`#stands`, entre Tarif et FAQ), sans tarif.
+- Menu : il se replie jusqu'à 1099 px au lieu de 968 px, sinon le logo « AN-NOUR » passait sur deux lignes. Le menu
+  mobile défile s'il dépasse la hauteur de l'écran.
+
 ### Ajouté — réservation de stand (lot 6, 2026-12-04)
 - Page `/stands` « Fiche de réservation de stand » : nom et prénoms, entreprise / activité, domaine (liste, précision
   pour « Autre »), téléphone / WhatsApp, email (facultatif), nombre de stands, personnes accompagnant le titulaire,
