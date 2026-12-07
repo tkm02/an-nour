@@ -1,32 +1,26 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EDITION, periodeCourte } from '../../edition';
+import { formaterPrix, OFFRES_ACCUEIL } from '../../utils/stands/offres';
 import './StandsSection.css';
 
-// Section « Exposez au séminaire » de l'accueil : présente la réservation de stand (lot 6) et mène à la fiche
-// /stands. Aucun tarif ni chiffre affiché : les tarifs sont confirmés par l'organisation (docs/FEATURES.md). Quand
-// les réservations sont fermées, la page /stands l'indique elle-même.
+// Section « Exposez au séminaire » de l'accueil : les deux offres de stand (prix, contenu) et les étapes, puis la fiche
+// /stands. Offres : utils/stands/offres.js (copie de celles de l'API, à modifier aux deux endroits). Quand les
+// réservations sont fermées, la page /stands l'indique elle-même.
 
 const ETAPES = [
   {
-    titre: 'Remplissez la fiche',
-    texte: "Vos coordonnées, votre activité, le nombre de stands souhaités et les personnes qui vous accompagnent.",
+    titre: 'Choisissez votre offre',
+    texte: "Remplissez la fiche : vos coordonnées, votre activité et le nom de chaque exposant.",
   },
   {
-    titre: "L'organisation étudie votre demande",
-    texte: 'Elle la valide ou non et vous confirme les tarifs.',
+    titre: 'Acceptez le règlement',
+    texte: "Le règlement des exposants est affiché en entier avant l'envoi de votre demande.",
   },
   {
-    titre: 'Recevez la décision',
-    texte: 'Par email si vous en indiquez un, sinon par téléphone ou WhatsApp.',
+    titre: "L'organisation valide votre demande",
+    texte: 'Décision par email ou par téléphone ; le paiement se fait après validation.',
   },
-];
-
-const PREVU = [
-  { icone: '🪪', texte: "Un badge d'exposant pour vous et pour chaque personne qui vous accompagne" },
-  { icone: '🖼️', texte: 'Le logo de votre activité imprimé sur votre badge' },
-  { icone: '🔌', texte: "Votre besoin en électricité indiqué dès la réservation" },
-  { icone: '🔖', texte: "Une référence de demande pour vos échanges avec l'organisation" },
 ];
 
 const StandsSection = () => {
@@ -54,39 +48,55 @@ const StandsSection = () => {
           </p>
         </div>
 
-        <div className="stands-grille">
-          <ol className="stands-etapes">
-            {ETAPES.map((etape, index) => (
-              <li key={etape.titre} className="stands-etape">
-                <span className="stands-etape-numero" aria-hidden="true">{index + 1}</span>
-                <div>
-                  <h3 className="stands-etape-titre">{etape.titre}</h3>
-                  <p className="stands-etape-texte">{etape.texte}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+        <ul className="stands-offres">
+          {OFFRES_ACCUEIL.map((offre) => (
+            <li key={offre.code}>
+              <article
+                className={`stands-offre stands-offre-${offre.code}`}
+                aria-labelledby={`stands-offre-${offre.code}`}
+              >
+                <h3 id={`stands-offre-${offre.code}`} className="stands-offre-titre">{offre.libelle}</h3>
+                <p className="stands-offre-prix">
+                  <span className="stands-offre-montant">{formaterPrix(offre.prix)}</span>
+                  <span className="stands-offre-devise">FCFA</span>
+                </p>
+                <p className="stands-offre-sous-titre">
+                  {offre.nb_exposants > 1 ? `Pour ${offre.nb_exposants} exposants` : 'Pour 1 exposant'}
+                </p>
+                <ul className="stands-offre-inclus">
+                  {offre.inclus.map((element) => (
+                    <li key={element}>
+                      <span className="stands-coche" aria-hidden="true">✓</span>
+                      {element}
+                    </li>
+                  ))}
+                </ul>
+                <p className="stands-offre-gerants">Jusqu'à {offre.gerants_max} gérants sur le stand</p>
+              </article>
+            </li>
+          ))}
+        </ul>
 
-          <div className="stands-carte">
-            <h3 className="stands-carte-titre">
-              <span aria-hidden="true">✨</span> Ce qui est prévu
-            </h3>
-            <ul className="stands-prevu">
-              {PREVU.map((element) => (
-                <li key={element.texte} className="stands-prevu-element">
-                  <span className="stands-prevu-icone" aria-hidden="true">{element.icone}</span>
-                  <span>{element.texte}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="stands-note">Les tarifs vous seront confirmés par l'organisation.</p>
-            <button type="button" className="btn btn-primary stands-cta" onClick={() => navigate('/stands')}>
-              <span>Réserver un stand</span>
-              <svg className="btn-arrow" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M10 3L9 4L14 9H3v2h11l-5 5 1 1 7-7-7-7z" fill="currentColor" />
-              </svg>
-            </button>
-          </div>
+        <ol className="stands-etapes">
+          {ETAPES.map((etape, index) => (
+            <li key={etape.titre} className="stands-etape">
+              <span className="stands-etape-numero" aria-hidden="true">{index + 1}</span>
+              <div>
+                <h3 className="stands-etape-titre">{etape.titre}</h3>
+                <p className="stands-etape-texte">{etape.texte}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="stands-action">
+          <button type="button" className="btn btn-primary stands-cta" onClick={() => navigate('/stands')}>
+            <span>Réserver un stand</span>
+            <svg className="btn-arrow" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 3L9 4L14 9H3v2h11l-5 5 1 1 7-7-7-7z" fill="currentColor" />
+            </svg>
+          </button>
+          <p className="stands-note">Paiement après validation de votre demande par l'organisation.</p>
         </div>
       </div>
     </section>

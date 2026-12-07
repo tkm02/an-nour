@@ -1,25 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Champ from "../components/RecensementCo/Champ";
+import CoStepper from "../components/RecensementCo/CoStepper";
 import PhotoField from "../components/RecensementCo/PhotoField";
 import { EDITION } from "../edition";
 import { chargerConfigurationStands, envoyerDemandeStand, envoyerLogoStand } from "../services/stands";
 import { ErreurApi, interpreterErreur, interpreterErreurPhoto } from "../utils/recensementCo/erreurs";
 import { compresserLogo } from "../utils/stands/logo";
-import { CHAMPS, construireCorps, validerDemande, VALEURS_INITIALES } from "../utils/stands/validation";
+import { formaterPrix } from "../utils/stands/offres";
+import { REGLEMENT, TEXTE_ACCEPTATION_REGLEMENT, TEXTE_CONSENTEMENT } from "../utils/stands/textes";
+import {
+  avecSecondExposant, CHAMPS, CHAMPS_ENGAGEMENTS, CHAMPS_FICHE, construireCorps, offreChoisie, validerEngagements,
+  validerFiche, VALEURS_INITIALES,
+} from "../utils/stands/validation";
 import "./RecensementCoPage.css";
 import "./StandsPage.css";
 
-// Fiche de réservation de stand (lot 6) : demande enregistrée « en attente », validée ou refusée par l'organisation.
-// Contrat : dépôt Backend, docs/features/stands.md. Aucun tarif affiché : ils seront confirmés par l'organisation.
+// Fiche de réservation de stand (lot 6) en deux étapes : la fiche (offre, exposants, activité, logo), puis le
+// règlement des exposants affiché en entier, à accepter avec le consentement avant l'envoi (décisions du 2026-12-07).
+// Demande enregistrée « en attente », validée ou refusée par l'organisation ; paiement après validation.
+// Contrat : dépôt Backend, docs/features/stands.md. Textes et versions : utils/stands/textes.js.
 
-// [À VALIDER] Texte de consentement (version renvoyée par l'API : 2026-12-stands-v1), à valider par l'organisation
-// comme celui du recensement CO ; le formulaire reste fermé (STANDS_OPEN=false) tant qu'il n'est pas validé.
-export const TEXTE_CONSENTEMENT =
-  "J'accepte que les informations de ce formulaire, et le logo s'il est envoyé, soient utilisées par l'organisation " +
-  "du séminaire An-Nour pour étudier ma demande de stand, me contacter et préparer les badges des exposants. Elles " +
-  "ne sont pas transmises à des tiers et ne servent qu'à l'édition en cours.";
-
+const ETAPES = ["Fiche de réservation", "Règlement et envoi"];
 const CONFIG_INITIALE = { etat: "chargement", donnees: null, message: "" };
+const SEXES = [{ valeur: "M", libelle: "Homme" }, { valeur: "F", libelle: "Femme" }];
+const LIBELLES_SEXE = { M: "Homme", F: "Femme" };
 
 // Champ du logo : celui de la photo du recensement CO, avec aperçu du logo entier tel qu'imprimé sur le badge
 const TEXTES_LOGO = {
@@ -40,17 +44,43 @@ const LOGO_VIDE = (
   </div>
 );
 
+const prixAffiche = (offre) => `${formaterPrix(offre.prix)} FCFA`;
+
+/** Groupe de boutons radio : l'identifiant `id` est porté par la première option (cible du focus en cas d'erreur). */
+const GroupeRadios = ({ id, legende, name, options, valeur, onChange, erreur, requis = true }) => (
+  <div className={`rco-champ${erreur ? " rco-champ-erreur" : ""}`}>
+    <fieldset className="stand-radios" aria-describedby={erreur ? `${id}-erreur` : undefined}>
+      <legend className="rco-libelle">
+        {legende} {requis && <span className="rco-requis" aria-hidden="true">*</span>}
+      </legend>
+      <div className="rco-options">
+        {options.map((option, index) => (
+          <label key={option.valeur} className="rco-option">
+            <input type="radio" id={index === 0 ? id : undefined} name={name} value={option.valeur}
+              checked={valeur === option.valeur} onChange={onChange} />
+            {option.libelle}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    {erreur && <p className="rco-message-erreur" id={`${id}-erreur`}>{erreur}</p>}
+  </div>
+);
+
 const StandsPage = () => {
   const [config, setConfig] = useState(CONFIG_INITIALE);
   const [valeurs, setValeurs] = useState(VALEURS_INITIALES);
   const [erreurs, setErreurs] = useState({});
+  const [etape, setEtape] = useState(1);
   const [logo, setLogo] = useState(null);
   const [preparationLogo, setPreparationLogo] = useState(false);
   const [envoi, setEnvoi] = useState({ enCours: false, message: "" });
   const [resultat, setResultat] = useState(null);
   const piege = useRef(null);
   const formulaire = useRef(null);
+  const titre = useRef(null);
   const zoneResultat = useRef(null);
+  const premierRendu = useRef(true);
 
   const charger = useCallback(async () => {
     setConfig((c) => ({ ...c, etat: "chargement", message: "" }));
@@ -70,26 +100,62 @@ const StandsPage = () => {
     if (resultat && zoneResultat.current) zoneResultat.current.focus();
   }, [resultat]);
 
+  // Focus sur le titre à chaque changement d'étape (pas au premier affichage)
+  useEffect(() => {
+    if (premierRendu.current) {
+      premierRendu.current = false;
+      return;
+    }
+    if (titre.current) titre.current.focus();
+  }, [etape]);
+
+  const donnees = config.donnees || {};
+  const offres = donnees.offres || [];
+  const offre = offreChoisie(donnees, valeurs.offre);
+  const secondExposant = avecSecondExposant(donnees, valeurs.offre);
+
   const modifier = (champ) => (evenement) => {
     const { type, checked, value } = evenement.target;
     setValeurs((v) => ({ ...v, [champ]: type === "checkbox" ? checked : value }));
     if (erreurs[champ]) setErreurs((e) => ({ ...e, [champ]: "" }));
   };
 
+  const signaler = (trouvees, champs) => {
+    setErreurs(trouvees);
+    setEnvoi({ enCours: false, message: "Certaines informations sont à corriger." });
+    const premier = champs.find((c) => trouvees[c]);
+    formulaire.current?.querySelector(`#stand-${premier}`)?.focus();
+  };
+
+  const continuer = (evenement) => {
+    evenement.preventDefault();
+    if (preparationLogo) return;
+    const trouvees = validerFiche(valeurs, donnees);
+    if (Object.keys(trouvees).length) {
+      signaler(trouvees, CHAMPS_FICHE);
+      return;
+    }
+    setErreurs({});
+    setEnvoi({ enCours: false, message: "" });
+    setEtape(2);
+  };
+
+  const revenirALaFiche = () => {
+    setEnvoi({ enCours: false, message: "" });
+    setEtape(1);
+  };
+
   const envoyer = async (evenement) => {
     evenement.preventDefault();
     if (envoi.enCours || preparationLogo) return;
-    const trouvees = validerDemande(valeurs, config.donnees || {});
-    setErreurs(trouvees);
+    const trouvees = validerEngagements(valeurs);
     if (Object.keys(trouvees).length) {
-      setEnvoi({ enCours: false, message: "Certaines informations sont à corriger." });
-      const premier = CHAMPS.find((c) => trouvees[c]);
-      formulaire.current?.querySelector(`#stand-${premier}`)?.focus();
+      signaler(trouvees, CHAMPS_ENGAGEMENTS);
       return;
     }
     setEnvoi({ enCours: true, message: "" });
     try {
-      const reponse = await envoyerDemandeStand(construireCorps(valeurs, config.donnees, piege.current?.value));
+      const reponse = await envoyerDemandeStand(construireCorps(valeurs, donnees, piege.current?.value));
       let logoMessage = "";
       if (logo) {
         try {
@@ -98,11 +164,10 @@ const StandsPage = () => {
           logoMessage = interpreterErreurPhoto(erreur).message.replace(/photo/g, "logo");
         }
       }
-      setResultat({ ...reponse, logoEnvoye: Boolean(logo) && !logoMessage, logoMessage });
+      setResultat({ ...reponse, offre, logoEnvoye: Boolean(logo) && !logoMessage, logoMessage });
       setEnvoi({ enCours: false, message: "" });
     } catch (erreur) {
       const interpretation = interpreterErreur(erreur, { champsConnus: CHAMPS });
-      setErreurs(interpretation.champs);
       if (interpretation.action === "ferme") setConfig((c) => ({ ...c, etat: "ferme" }));
       if (interpretation.action === "recommencer") {
         // Jeton du formulaire expiré : nouvelle configuration, les réponses sont conservées
@@ -113,6 +178,9 @@ const StandsPage = () => {
       const message = erreur instanceof ErreurApi && erreur.status === 409 && erreur.data?.detail
         ? erreur.data.detail
         : interpretation.message;
+      setErreurs(interpretation.champs);
+      // Erreur sur un champ de la fiche : retour à l'étape 1 pour la corriger
+      if (CHAMPS_FICHE.some((c) => interpretation.champs[c])) setEtape(1);
       setEnvoi({ enCours: false, message });
     }
   };
@@ -122,11 +190,15 @@ const StandsPage = () => {
     setLogo(null);
     setResultat(null);
     setErreurs({});
+    setEtape(1);
     charger();
   };
 
-  const donnees = config.donnees || {};
-  const domaines = donnees.domaines || [];
+  const renduMessage = () => envoi.message && (
+    <div className="rco-alerte rco-alerte-erreur" role="alert">
+      <p className="rco-alerte-titre">{envoi.message}</p>
+    </div>
+  );
 
   const renduResultat = () => (
     <div className="rco-alerte rco-alerte-succes" role="status" tabIndex={-1} ref={zoneResultat}>
@@ -135,8 +207,14 @@ const StandsPage = () => {
         Référence : <strong className="stand-reference">{resultat.reference}</strong>. Conservez-la : elle vous sera
         demandée par l'organisation.
       </p>
+      {resultat.offre && (
+        <p>
+          Offre choisie : <strong>{resultat.offre.libelle} ({prixAffiche(resultat.offre)})</strong>.
+        </p>
+      )}
       <p>
-        Votre demande sera étudiée par l'organisation, qui la validera ou non. Les tarifs vous seront confirmés.
+        Votre demande sera étudiée par l'organisation, qui la validera ou non. Le paiement se fera après validation :
+        l'organisation vous communiquera les modalités.
         {resultat.email_envoye
           ? " Un email de confirmation vous a été envoyé ; la décision vous sera aussi communiquée par email."
           : " La décision vous sera communiquée par téléphone ou WhatsApp."}
@@ -151,8 +229,38 @@ const StandsPage = () => {
     </div>
   );
 
-  const renduFormulaire = () => (
-    <form ref={formulaire} className="rco-formulaire" onSubmit={envoyer} noValidate aria-busy={envoi.enCours}>
+  const renduOffres = () => (
+    <div className={`rco-champ${erreurs.offre ? " rco-champ-erreur" : ""}`}>
+      <fieldset className="stand-radios" aria-describedby={erreurs.offre ? "stand-offre-erreur" : undefined}>
+        <legend className="rco-libelle">
+          Votre offre <span className="rco-requis" aria-hidden="true">*</span>
+        </legend>
+        <div className="stand-offres">
+          {offres.map((o, index) => (
+            <label key={o.code} className={`stand-offre${valeurs.offre === o.code ? " stand-offre-choisie" : ""}`}>
+              <span className="stand-offre-entete">
+                <input type="radio" id={index === 0 ? "stand-offre" : undefined} name="offre" value={o.code}
+                  checked={valeurs.offre === o.code} onChange={modifier("offre")} />
+                <span className="stand-offre-libelle">{o.libelle}</span>
+                <span className="stand-offre-prix">{prixAffiche(o)}</span>
+              </span>
+              <ul className="stand-offre-inclus">
+                {(o.inclus || []).map((element) => <li key={element}>{element}</li>)}
+              </ul>
+              {o.gerants_max && (
+                <span className="stand-offre-gerants">Jusqu'à {o.gerants_max} gérants sur le stand</span>
+              )}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {erreurs.offre && <p className="rco-message-erreur" id="stand-offre-erreur">{erreurs.offre}</p>}
+      <p className="rco-aide">Le paiement se fera après validation de votre demande par l'organisation.</p>
+    </div>
+  );
+
+  const renduFiche = () => (
+    <form ref={formulaire} className="rco-formulaire" onSubmit={continuer} noValidate>
       <p className="rco-intro">
         Les champs marqués d'un astérisque (<span aria-hidden="true">*</span>) sont obligatoires. Une seule demande
         par numéro de téléphone.
@@ -163,11 +271,18 @@ const StandsPage = () => {
       </div>
 
       <fieldset className="rco-section">
+        <legend>Offre</legend>
+        {renduOffres()}
+      </fieldset>
+
+      <fieldset className="rco-section">
         <legend>Exposant</legend>
         <Champ id="stand-nom_prenoms" libelle="Nom et prénoms" requis erreur={erreurs.nom_prenoms}>
           {(attributs) => <input {...attributs} type="text" autoComplete="name" maxLength={120}
             value={valeurs.nom_prenoms} onChange={modifier("nom_prenoms")} />}
         </Champ>
+        <GroupeRadios id="stand-sexe" legende="Sexe" name="sexe" options={SEXES} valeur={valeurs.sexe}
+          onChange={modifier("sexe")} erreur={erreurs.sexe} />
         <Champ id="stand-entreprise" libelle="Nom de l'entreprise / activité" requis erreur={erreurs.entreprise}
           aide="Imprimé sur votre badge d'exposant.">
           {(attributs) => <input {...attributs} type="text" autoComplete="organization" maxLength={80}
@@ -177,7 +292,7 @@ const StandsPage = () => {
           {(attributs) => (
             <select {...attributs} value={valeurs.domaine} onChange={modifier("domaine")}>
               <option value="">Choisir…</option>
-              {domaines.map((d) => <option key={d} value={d}>{d}</option>)}
+              {(donnees.domaines || []).map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           )}
         </Champ>
@@ -199,49 +314,33 @@ const StandsPage = () => {
         </Champ>
       </fieldset>
 
+      {secondExposant && (
+        <fieldset className="rco-section">
+          <legend>Second exposant</legend>
+          <p className="rco-aide">
+            Inclus dans le grand stand : il reçoit son propre badge, la restauration, le logement et un diplôme.
+          </p>
+          <Champ id="stand-exposant2_nom_prenoms" libelle="Nom et prénoms du second exposant" requis
+            erreur={erreurs.exposant2_nom_prenoms}>
+            {(attributs) => <input {...attributs} type="text" autoComplete="off" maxLength={120}
+              value={valeurs.exposant2_nom_prenoms} onChange={modifier("exposant2_nom_prenoms")} />}
+          </Champ>
+          <GroupeRadios id="stand-exposant2_sexe" legende="Sexe du second exposant" name="exposant2_sexe"
+            options={SEXES} valeur={valeurs.exposant2_sexe} onChange={modifier("exposant2_sexe")}
+            erreur={erreurs.exposant2_sexe} />
+        </fieldset>
+      )}
+
       <fieldset className="rco-section">
         <legend>Stand</legend>
-        <div className="rco-grille">
-          <Champ id="stand-nb_stands" libelle="Nombre de stands souhaités" requis erreur={erreurs.nb_stands}>
-            {(attributs) => (
-              <select {...attributs} value={valeurs.nb_stands} onChange={modifier("nb_stands")}>
-                {Array.from({ length: donnees.nb_stands_max || 5 }, (_, i) => String(i + 1)).map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            )}
-          </Champ>
-          <Champ id="stand-nb_accompagnants" libelle="Personnes vous accompagnant sur le camp" requis
-            erreur={erreurs.nb_accompagnants} aide="Sans vous compter ; chacune recevra un badge d'exposant.">
-            {(attributs) => (
-              <select {...attributs} value={valeurs.nb_accompagnants} onChange={modifier("nb_accompagnants")}>
-                {Array.from({ length: (donnees.nb_accompagnants_max ?? 10) + 1 }, (_, i) => String(i)).map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            )}
-          </Champ>
-        </div>
         <Champ id="stand-description" libelle="Description des produits ou services proposés" requis
-          erreur={erreurs.description} aide="10 à 500 caractères.">
+          erreur={erreurs.description} aide="10 à 500 caractères. Seuls les produits déclarés et validés pourront être vendus.">
           {(attributs) => <textarea {...attributs} rows={4} maxLength={500}
             value={valeurs.description} onChange={modifier("description")} />}
         </Champ>
-        <div className={`rco-champ${erreurs.electricite ? " rco-champ-erreur" : ""}`}>
-          <fieldset className="stand-radios" aria-describedby={erreurs.electricite ? "stand-electricite-erreur" : undefined}>
-            <legend className="rco-libelle">Besoin en électricité <span className="rco-requis" aria-hidden="true">*</span></legend>
-            <div className="rco-options" id="stand-electricite">
-              {["oui", "non"].map((choix) => (
-                <label key={choix} className="rco-option">
-                  <input type="radio" name="electricite" value={choix} checked={valeurs.electricite === choix}
-                    onChange={modifier("electricite")} />
-                  {choix === "oui" ? "Oui" : "Non"}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {erreurs.electricite && <p className="rco-message-erreur" id="stand-electricite-erreur">{erreurs.electricite}</p>}
-        </div>
+        <GroupeRadios id="stand-electricite" legende="Besoin en électricité" name="electricite"
+          options={[{ valeur: "oui", libelle: "Oui" }, { valeur: "non", libelle: "Non" }]}
+          valeur={valeurs.electricite} onChange={modifier("electricite")} erreur={erreurs.electricite} />
       </fieldset>
 
       <fieldset className="rco-section">
@@ -261,6 +360,73 @@ const StandsPage = () => {
         />
       </fieldset>
 
+      {renduMessage()}
+      <div className="rco-actions">
+        <button type="submit" className="rco-bouton rco-bouton-principal" disabled={preparationLogo}>
+          {preparationLogo ? "Préparation du logo…" : "Continuer"}
+        </button>
+      </div>
+    </form>
+  );
+
+  const renduReglement = () => (
+    <section className="stand-reglement" aria-labelledby="stand-reglement-titre">
+      <h3 id="stand-reglement-titre" className="stand-reglement-titre">{REGLEMENT.titre}</h3>
+      <p>{REGLEMENT.introduction}</p>
+      {REGLEMENT.articles.map((article) => (
+        <div key={article.titre} className="stand-reglement-article">
+          <h4>{article.titre}</h4>
+          {article.introduction && <p>{article.introduction}</p>}
+          <ul>
+            {article.points.map((point) => <li key={point}>{point}</li>)}
+          </ul>
+          {article.conclusion && <p className="stand-reglement-conclusion">{article.conclusion}</p>}
+        </div>
+      ))}
+    </section>
+  );
+
+  const renduEngagements = () => (
+    <form ref={formulaire} className="rco-formulaire" onSubmit={envoyer} noValidate aria-busy={envoi.enCours}>
+      <div className="stand-rappel">
+        <p className="rco-sous-titre">Votre demande</p>
+        <dl>
+          <div className="rco-recap-ligne">
+            <dt>Offre</dt>
+            <dd>{offre ? `${offre.libelle} — ${prixAffiche(offre)}` : "—"}</dd>
+          </div>
+          <div className="rco-recap-ligne">
+            <dt>Entreprise / activité</dt>
+            <dd>{valeurs.entreprise.trim()}</dd>
+          </div>
+          <div className="rco-recap-ligne">
+            <dt>{secondExposant ? "Exposants" : "Exposant"}</dt>
+            <dd>
+              {`${valeurs.nom_prenoms.trim()} (${LIBELLES_SEXE[valeurs.sexe] || "—"})`}
+              {secondExposant &&
+                `\n${valeurs.exposant2_nom_prenoms.trim()} (${LIBELLES_SEXE[valeurs.exposant2_sexe] || "—"})`}
+            </dd>
+          </div>
+        </dl>
+        <button type="button" className="rco-bouton rco-bouton-discret" onClick={revenirALaFiche}>
+          Modifier la fiche
+        </button>
+      </div>
+
+      {renduReglement()}
+
+      <div className={`rco-consentement${erreurs.reglement_accepte ? " rco-champ-erreur" : ""}`}>
+        <label className="rco-option rco-option-consentement">
+          <input id="stand-reglement_accepte" type="checkbox" checked={valeurs.reglement_accepte}
+            onChange={modifier("reglement_accepte")} aria-invalid={erreurs.reglement_accepte ? true : undefined}
+            aria-describedby={erreurs.reglement_accepte ? "stand-reglement_accepte-erreur" : undefined} />
+          <span>{TEXTE_ACCEPTATION_REGLEMENT}</span>
+        </label>
+        {erreurs.reglement_accepte && (
+          <p className="rco-message-erreur" id="stand-reglement_accepte-erreur">{erreurs.reglement_accepte}</p>
+        )}
+      </div>
+
       <div className={`rco-consentement${erreurs.consentement ? " rco-champ-erreur" : ""}`}>
         <label className="rco-option rco-option-consentement">
           <input id="stand-consentement" type="checkbox" checked={valeurs.consentement} onChange={modifier("consentement")}
@@ -271,15 +437,16 @@ const StandsPage = () => {
         {erreurs.consentement && <p className="rco-message-erreur" id="stand-consentement-erreur">{erreurs.consentement}</p>}
       </div>
 
-      {envoi.message && (
-        <div className="rco-alerte rco-alerte-erreur" role="alert">
-          <p className="rco-alerte-titre">{envoi.message}</p>
-        </div>
-      )}
+      <p className="rco-aide">Le paiement se fera après validation de votre demande par l'organisation.</p>
+      {renduMessage()}
       <div className="rco-actions">
+        <button type="button" className="rco-bouton rco-bouton-secondaire" onClick={revenirALaFiche}
+          disabled={envoi.enCours}>
+          Retour à la fiche
+        </button>
         <button type="submit" className={`rco-bouton rco-bouton-principal${envoi.enCours ? " rco-bouton-occupe" : ""}`}
-          disabled={envoi.enCours || preparationLogo}>
-          {envoi.enCours ? "Envoi en cours…" : preparationLogo ? "Préparation du logo…" : "Envoyer ma demande"}
+          disabled={envoi.enCours}>
+          {envoi.enCours ? "Envoi en cours…" : "Envoyer ma demande"}
         </button>
       </div>
     </form>
@@ -307,7 +474,14 @@ const StandsPage = () => {
         </div>
       );
     }
-    return resultat ? renduResultat() : renduFormulaire();
+    if (resultat) return renduResultat();
+    return (
+      <>
+        <CoStepper etapes={ETAPES} etapeCourante={etape} />
+        <h2 className="rco-titre-etape" ref={titre} tabIndex={-1}>{ETAPES[etape - 1]}</h2>
+        {etape === 1 ? renduFiche() : renduEngagements()}
+      </>
+    );
   };
 
   return (

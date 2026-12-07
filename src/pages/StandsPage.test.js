@@ -1,10 +1,11 @@
-// Parcours de la fiche de réservation de stand — service simulé, données fictives uniquement
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+// Parcours de la fiche de réservation de stand (fiche, puis règlement et envoi) — service simulé, données fictives
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import StandsPage from "./StandsPage";
 import * as service from "../services/stands";
 import { ErreurApi } from "../utils/recensementCo/erreurs";
 import { ErreurPhoto } from "../utils/recensementCo/photo";
 import { compresserLogo } from "../utils/stands/logo";
+import { VERSION_CONSENTEMENT, VERSION_REGLEMENT } from "../utils/stands/textes";
 
 jest.mock("../services/stands", () => ({
   chargerConfigurationStands: jest.fn(),
@@ -21,26 +22,58 @@ const CONFIGURATION = {
   ouvert: true,
   edition: { code: "TEST26", libelle: "Édition de test" },
   domaines: ["Alimentation et boissons", "Services", "Autre"],
-  nb_stands_max: 5,
-  nb_accompagnants_max: 10,
+  offres: [
+    { code: "petit", libelle: "Petit stand", prix: 15000, nb_exposants: 1, gerants_max: 2,
+      inclus: ["1 petit stand d'exposition", "1 diplôme de participation"] },
+    { code: "grand", libelle: "Grand stand", prix: 25000, nb_exposants: 2, gerants_max: 3,
+      inclus: ["1 stand d'exposition", "2 diplômes de participation"] },
+  ],
   jeton_formulaire: "jeton-1",
-  consentement_version: "test-v1",
+  consentement_version: VERSION_CONSENTEMENT,
+  reglement_version: VERSION_REGLEMENT,
 };
 
-const saisir = (libelle, valeur) => fireEvent.change(screen.getByLabelText(libelle, { exact: false }), { target: { value: valeur } });
+const REPONSE = { reference: "STAND-TEST26-ABC234", statut: "en_attente", jeton_logo: "jeton-logo", email_envoye: true };
 
-const remplir = () => {
-  saisir("Nom et prénoms", "Kone Awa Fictive");
+// Titulaire : libellé exact (« Nom et prénoms du second exposant » commence de la même façon)
+const NOM_TITULAIRE = /^Nom et prénoms\s*\*?$/;
+const saisir = (libelle, valeur) => fireEvent.change(screen.getByLabelText(libelle, { exact: false }), { target: { value: valeur } });
+const cocher = (groupe, option) => fireEvent.click(within(screen.getByRole("group", { name: groupe })).getByLabelText(option));
+const cliquer = (nom) => fireEvent.click(screen.getByRole("button", { name: nom }));
+const choisirLogo = () => fireEvent.change(screen.getByLabelText("Fichier du logo"), { target: { files: [LOGO_CHOISI] } });
+
+const afficher = async () => {
+  render(<StandsPage />);
+  await screen.findByRole("button", { name: "Continuer" });
+};
+
+const remplirFiche = (offre = "grand") => {
+  fireEvent.click(screen.getByRole("radio", { name: new RegExp(offre === "grand" ? "Grand stand" : "Petit stand") }));
+  fireEvent.change(screen.getByLabelText(NOM_TITULAIRE), { target: { value: "Kone Awa Fictive" } });
+  cocher("Sexe", "Femme");
+  if (offre === "grand") {
+    saisir("Nom et prénoms du second exposant", "Kone Mariam Fictive");
+    cocher("Sexe du second exposant", "Femme");
+  }
   saisir("Nom de l'entreprise", "Délices Fictifs");
   saisir("Domaine d'activité", "Services");
   saisir("Numéro de téléphone", "07 01 02 03 04");
   saisir("Adresse e-mail", "awa@exemple.ci");
   saisir("Description des produits", "Services fictifs de démonstration");
-  fireEvent.click(screen.getByLabelText("Oui"));
-  fireEvent.click(screen.getByLabelText(/J'accepte/));
+  cocher("Besoin en électricité", "Oui");
 };
 
-const choisirLogo = () => fireEvent.change(screen.getByLabelText("Fichier du logo"), { target: { files: [LOGO_CHOISI] } });
+const allerAuReglement = async (offre = "grand") => {
+  remplirFiche(offre);
+  cliquer("Continuer");
+  await screen.findByRole("heading", { name: "Règlement et envoi" });
+};
+
+const accepterEtEnvoyer = () => {
+  fireEvent.click(screen.getByLabelText(/J'ai lu le règlement/));
+  fireEvent.click(screen.getByLabelText(/J'accepte que les informations/));
+  cliquer("Envoyer ma demande");
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -52,60 +85,132 @@ test("formulaire fermé : message d'information, aucun champ", async () => {
   service.chargerConfigurationStands.mockResolvedValue({ ...CONFIGURATION, ouvert: false });
   render(<StandsPage />);
   expect(await screen.findByText(/ne sont pas ouvertes/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Envoyer/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Continuer" })).not.toBeInTheDocument();
 });
 
-test("champs manquants signalés, aucune requête envoyée", async () => {
-  render(<StandsPage />);
-  fireEvent.click(await screen.findByRole("button", { name: /Envoyer ma demande/ }));
+test("offres de l'API affichées avec leur prix et leur contenu", async () => {
+  await afficher();
+  const grand = screen.getByRole("radio", { name: /Grand stand/ });
+  expect(grand).toBeInTheDocument();
+  expect(screen.getByText(/25\s000 FCFA/)).toBeInTheDocument();
+  expect(screen.getByText(/15\s000 FCFA/)).toBeInTheDocument();
+  expect(screen.getByText("2 diplômes de participation")).toBeInTheDocument();
+  expect(screen.getByText("Jusqu'à 3 gérants sur le stand")).toBeInTheDocument();
+});
+
+test("étape 1 incomplète : erreurs signalées, on reste sur la fiche", async () => {
+  await afficher();
+  cliquer("Continuer");
   expect(await screen.findByText(/sont à corriger/)).toBeInTheDocument();
+  expect(screen.getByText("Choisissez une offre.")).toBeInTheDocument();
+  expect(screen.getByText("Indiquez votre sexe.")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Règlement et envoi" })).not.toBeInTheDocument();
+});
+
+test("second exposant demandé pour le grand stand seulement", async () => {
+  await afficher();
+  expect(screen.queryByLabelText(/second exposant/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: /Grand stand/ }));
+  expect(screen.getByLabelText(/Nom et prénoms du second exposant/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: /Petit stand/ }));
+  expect(screen.queryByLabelText(/Nom et prénoms du second exposant/)).not.toBeInTheDocument();
+});
+
+test("étape 2 : règlement affiché en entier, acceptation obligatoire avant l'envoi", async () => {
+  await afficher();
+  await allerAuReglement();
+  expect(screen.getByRole("heading", { name: /Règlement intérieur et conditions de participation/ })).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(6);
+  expect(screen.getByText(/limité à 2 pour le petit stand et à 3 pour le grand stand/)).toBeInTheDocument();
+  expect(screen.getByText(/Aucun remboursement/)).toBeInTheDocument();
+  expect(screen.getByText(/Grand stand — 25\s000 FCFA/)).toBeInTheDocument();
+
+  cliquer("Envoyer ma demande");
+  expect(await screen.findByText(/Vous devez accepter le règlement/)).toBeInTheDocument();
   expect(screen.getByText(/Votre accord est nécessaire/)).toBeInTheDocument();
   expect(service.envoyerDemandeStand).not.toHaveBeenCalled();
 });
 
-test("demande envoyée : référence affichée, logo envoyé avec le jeton", async () => {
-  service.envoyerDemandeStand.mockResolvedValue({
-    reference: "STAND-TEST26-ABC234", statut: "en_attente", jeton_logo: "jeton-logo", email_envoye: true,
-  });
-  service.envoyerLogoStand.mockResolvedValue({ reference: "STAND-TEST26-ABC234" });
-  render(<StandsPage />);
-  await screen.findByRole("button", { name: /Envoyer ma demande/ });
-  remplir();
+test("grand stand envoyé : offre, exposants, versions, logo compressé ; prix non envoyé", async () => {
+  service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+  service.envoyerLogoStand.mockResolvedValue({ reference: REPONSE.reference });
+  await afficher();
+  remplirFiche();
   choisirLogo();
   await screen.findByText(/Logo prêt/);
-  fireEvent.click(screen.getByRole("button", { name: /Envoyer ma demande/ }));
+  cliquer("Continuer");
+  await screen.findByRole("heading", { name: "Règlement et envoi" });
+  accepterEtEnvoyer();
 
   expect(await screen.findByText("STAND-TEST26-ABC234")).toBeInTheDocument();
-  expect(service.envoyerDemandeStand).toHaveBeenCalledWith(expect.objectContaining({
-    telephone: "0701020304", domaine: "Services", electricite: true, nb_stands: 1, nb_accompagnants: 0,
-    consentement: true, consentement_version: "test-v1", jeton_formulaire: "jeton-1", site_web: null,
+  const corps = service.envoyerDemandeStand.mock.calls[0][0];
+  expect(corps).toEqual(expect.objectContaining({
+    offre: "grand", nom_prenoms: "Kone Awa Fictive", sexe: "F", exposant2_nom_prenoms: "Kone Mariam Fictive",
+    exposant2_sexe: "F", telephone: "0701020304", domaine: "Services", electricite: true, consentement: true,
+    consentement_version: VERSION_CONSENTEMENT, reglement_accepte: true, reglement_version: VERSION_REGLEMENT,
+    jeton_formulaire: "jeton-1", site_web: null,
   }));
+  expect(corps).not.toHaveProperty("prix");
   expect(compresserLogo).toHaveBeenCalledWith(LOGO_CHOISI);
   expect(service.envoyerLogoStand).toHaveBeenCalledWith("jeton-logo", LOGO_COMPRESSE);
+  expect(screen.getByText(/Grand stand \(25\s000 FCFA\)/)).toBeInTheDocument();
+  expect(screen.getByText(/paiement se fera après validation/)).toBeInTheDocument();
   expect(screen.getByText(/logo a bien été reçu/)).toBeInTheDocument();
-  expect(screen.getByText(/email de confirmation/)).toBeInTheDocument();
+});
+
+test("petit stand : aucun second exposant envoyé, même saisi puis abandonné", async () => {
+  service.envoyerDemandeStand.mockResolvedValue({ ...REPONSE, email_envoye: false });
+  await afficher();
+  fireEvent.click(screen.getByRole("radio", { name: /Grand stand/ }));
+  saisir("Nom et prénoms du second exposant", "Kone Mariam Fictive");
+  await allerAuReglement("petit");
+  accepterEtEnvoyer();
+  await screen.findByText("STAND-TEST26-ABC234");
+  expect(service.envoyerDemandeStand.mock.calls[0][0]).toEqual(expect.objectContaining({
+    offre: "petit", exposant2_nom_prenoms: null, exposant2_sexe: null,
+  }));
+  expect(service.envoyerLogoStand).not.toHaveBeenCalled();
+});
+
+test("« Modifier la fiche » revient à l'étape 1 en conservant les réponses", async () => {
+  await afficher();
+  await allerAuReglement();
+  cliquer("Modifier la fiche");
+  expect(await screen.findByRole("heading", { name: "Fiche de réservation" })).toBeInTheDocument();
+  expect(screen.getByLabelText(NOM_TITULAIRE)).toHaveValue("Kone Awa Fictive");
+  expect(screen.getByRole("radio", { name: /Grand stand/ })).toBeChecked();
 });
 
 test("demande déjà existante pour ce numéro : message de l'API", async () => {
   service.envoyerDemandeStand.mockRejectedValue(new ErreurApi("http", {
     status: 409, data: { detail: "Une demande de stand existe déjà pour ce numéro de téléphone" },
   }));
-  render(<StandsPage />);
-  await screen.findByRole("button", { name: /Envoyer ma demande/ });
-  remplir();
-  fireEvent.click(screen.getByRole("button", { name: /Envoyer ma demande/ }));
+  await afficher();
+  await allerAuReglement();
+  accepterEtEnvoyer();
   expect(await screen.findByText(/existe déjà pour ce numéro/)).toBeInTheDocument();
+});
+
+test("champ refusé par l'API : retour à la fiche avec l'erreur", async () => {
+  service.envoyerDemandeStand.mockRejectedValue(new ErreurApi("http", {
+    status: 422, data: { detail: [{ loc: ["body", "telephone"], msg: "Numéro de téléphone invalide", type: "value_error" }] },
+  }));
+  await afficher();
+  await allerAuReglement();
+  accepterEtEnvoyer();
+  expect(await screen.findByRole("heading", { name: "Fiche de réservation" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Numéro de téléphone", { exact: false })).toHaveAttribute("aria-invalid", "true");
 });
 
 test("formulaire expiré : configuration rechargée, réponses conservées", async () => {
   service.envoyerDemandeStand.mockRejectedValue(new ErreurApi("http", { status: 400, data: { detail: "Formulaire expiré" } }));
-  render(<StandsPage />);
-  await screen.findByRole("button", { name: /Envoyer ma demande/ });
-  remplir();
-  fireEvent.click(screen.getByRole("button", { name: /Envoyer ma demande/ }));
+  await afficher();
+  await allerAuReglement();
+  accepterEtEnvoyer();
   expect(await screen.findByText(/vos réponses sont conservées/)).toBeInTheDocument();
   await waitFor(() => expect(service.chargerConfigurationStands).toHaveBeenCalledTimes(2));
-  expect(screen.getByLabelText("Nom et prénoms", { exact: false })).toHaveValue("Kone Awa Fictive");
+  cliquer("Retour à la fiche");
+  expect(screen.getByLabelText(NOM_TITULAIRE)).toHaveValue("Kone Awa Fictive");
 });
 
 describe("logo : même champ que la photo du recensement CO", () => {
@@ -122,60 +227,40 @@ describe("logo : même champ que la photo du recensement CO", () => {
   });
 
   test("cadre vide, puis aperçu du logo entier, changement et retrait", async () => {
-    render(<StandsPage />);
-    await screen.findByRole("button", { name: /Envoyer ma demande/ });
+    await afficher();
     expect(screen.getByRole("img", { name: "Aucun logo choisi" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retirer le logo" })).not.toBeInTheDocument();
-
     choisirLogo();
     const apercu = await screen.findByRole("img", { name: "Aperçu du logo choisi" });
     expect(apercu).toHaveAttribute("src", "blob:apercu-logo");
     expect(screen.getByRole("button", { name: "Changer de logo" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Retirer le logo" }));
+    cliquer("Retirer le logo");
     expect(screen.getByRole("img", { name: "Aucun logo choisi" })).toBeInTheDocument();
     expect(screen.queryByText(/Logo prêt/)).not.toBeInTheDocument();
   });
 
-  test("logo retiré : demande envoyée sans logo", async () => {
-    service.envoyerDemandeStand.mockResolvedValue({
-      reference: "STAND-TEST26-SANS01", statut: "en_attente", jeton_logo: "jeton-logo", email_envoye: false,
-    });
-    render(<StandsPage />);
-    await screen.findByRole("button", { name: /Envoyer ma demande/ });
-    remplir();
-    choisirLogo();
-    await screen.findByText(/Logo prêt/);
-    fireEvent.click(screen.getByRole("button", { name: "Retirer le logo" }));
-    fireEvent.click(screen.getByRole("button", { name: /Envoyer ma demande/ }));
-    expect(await screen.findByText("STAND-TEST26-SANS01")).toBeInTheDocument();
-    expect(service.envoyerLogoStand).not.toHaveBeenCalled();
-  });
-
   test("logo refusé : message affiché, aucun aperçu", async () => {
     compresserLogo.mockRejectedValue(new ErreurPhoto("Format non accepté : JPEG, PNG ou WEBP."));
-    render(<StandsPage />);
-    await screen.findByRole("button", { name: /Envoyer ma demande/ });
+    await afficher();
     choisirLogo();
     expect(await screen.findByText(/Format non accepté/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Aucun logo choisi" })).toBeInTheDocument();
   });
 
-  test("pendant la préparation du logo, l'envoi est bloqué", async () => {
+  test("pendant la préparation du logo, « Continuer » est bloqué", async () => {
     let terminer;
     compresserLogo.mockReturnValue(new Promise((resolve) => (terminer = resolve)));
-    render(<StandsPage />);
-    await screen.findByRole("button", { name: /Envoyer ma demande/ });
-    remplir();
+    await afficher();
+    remplirFiche();
     choisirLogo();
-    // deux boutons portent alors ce libellé : celui du champ logo et celui de l'envoi (désactivé)
+    // deux boutons portent alors ce libellé : celui du champ logo et celui de la fiche (désactivé)
     const occupes = await screen.findAllByRole("button", { name: "Préparation du logo…" });
     expect(occupes).toHaveLength(2);
     const soumettre = occupes.find((bouton) => bouton.type === "submit");
     expect(soumettre).toBeDisabled();
     fireEvent.click(soumettre);
-    expect(service.envoyerDemandeStand).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Règlement et envoi" })).not.toBeInTheDocument();
     await act(async () => terminer(LOGO_COMPRESSE));
-    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continuer" })).toBeEnabled();
   });
 });

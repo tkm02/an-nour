@@ -3,6 +3,7 @@
 // L'API revalide tout : ces contrôles servent seulement à guider la saisie.
 
 import { normaliserTelephone, validerTelephone } from "../commun/telephone";
+import { VERSION_CONSENTEMENT, VERSION_REGLEMENT } from "./textes";
 
 export const TYPES_LOGO = ["image/jpeg", "image/png", "image/webp"];
 // Fichier choisi, avant compression dans le navigateur (utils/stands/logo.js) ; l'API reçoit au plus 5 Mo.
@@ -10,25 +11,35 @@ export const TAILLE_MAX_LOGO_ORIGINAL = 25 * 1024 * 1024;
 export const DEBUT_DANGEREUX = /^\s*[=+\-@]/;
 
 export const VALEURS_INITIALES = {
+  offre: "",
   nom_prenoms: "",
+  sexe: "",
+  exposant2_nom_prenoms: "",
+  exposant2_sexe: "",
   entreprise: "",
   domaine: "",
   domaine_precision: "",
   telephone: "",
   email: "",
-  nb_stands: "1",
-  nb_accompagnants: "0",
   description: "",
   electricite: "",
+  reglement_accepte: false,
   consentement: false,
 };
 
 export const CHAMPS = Object.keys(VALEURS_INITIALES);
+/** Étape 2 (« Règlement et envoi ») ; tous les autres champs sont ceux de la fiche (étape 1). */
+export const CHAMPS_ENGAGEMENTS = ["reglement_accepte", "consentement"];
+export const CHAMPS_FICHE = CHAMPS.filter((c) => !CHAMPS_ENGAGEMENTS.includes(c));
+
+/** Offre de la configuration de l'API correspondant au code choisi (null si inconnue). */
+export const offreChoisie = (config, code) => (config?.offres || []).find((o) => o.code === code) || null;
+
+/** Vrai si l'offre choisie compte un second exposant (grand stand). */
+export const avecSecondExposant = (config, code) => (offreChoisie(config, code)?.nb_exposants || 1) > 1;
 
 const LETTRE = /\p{L}/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-const entier = (valeur) => (/^\d+$/.test(String(valeur).trim()) ? Number(valeur) : NaN);
 
 const texte = (valeur, { min, max, libelle }) => {
   const v = String(valeur || "").trim();
@@ -39,17 +50,28 @@ const texte = (valeur, { min, max, libelle }) => {
   return "";
 };
 
-/** Erreurs par champ ({} si le formulaire est valide). `config` : bornes renvoyées par l'API. */
-export const validerDemande = (v, config = {}) => {
-  const maxStands = config.nb_stands_max || 5;
-  const maxAccompagnants = config.nb_accompagnants_max ?? 10;
+const nomPrenoms = (valeur, libelle) => {
+  const message = texte(valeur, { min: 2, max: 120, libelle });
+  if (message) return message;
+  return LETTRE.test(valeur) ? "" : `${libelle} : lettres attendues.`;
+};
+
+const SEXES = ["M", "F"];
+
+/** Erreurs de la fiche (étape 1) par champ ({} si elle est valide). `config` : configuration de l'API (offres). */
+export const validerFiche = (v, config = {}) => {
   const erreurs = {};
   const ajouter = (champ, message) => {
     if (message) erreurs[champ] = message;
   };
 
-  ajouter("nom_prenoms", texte(v.nom_prenoms, { min: 2, max: 120, libelle: "Nom et prénoms" }));
-  if (!erreurs.nom_prenoms && !LETTRE.test(v.nom_prenoms)) erreurs.nom_prenoms = "Nom et prénoms : lettres attendues.";
+  if (!offreChoisie(config, v.offre)) erreurs.offre = "Choisissez une offre.";
+  ajouter("nom_prenoms", nomPrenoms(v.nom_prenoms, "Nom et prénoms"));
+  if (!SEXES.includes(v.sexe)) erreurs.sexe = "Indiquez votre sexe.";
+  if (avecSecondExposant(config, v.offre)) {
+    ajouter("exposant2_nom_prenoms", nomPrenoms(v.exposant2_nom_prenoms, "Nom et prénoms du second exposant"));
+    if (!SEXES.includes(v.exposant2_sexe)) erreurs.exposant2_sexe = "Indiquez le sexe du second exposant.";
+  }
   ajouter("entreprise", texte(v.entreprise, { min: 2, max: 80, libelle: "Entreprise / activité" }));
   if (!erreurs.entreprise && !LETTRE.test(v.entreprise)) erreurs.entreprise = "Entreprise / activité : lettres attendues.";
   if (!v.domaine) erreurs.domaine = "Choisissez un domaine d'activité.";
@@ -58,35 +80,49 @@ export const validerDemande = (v, config = {}) => {
   }
   ajouter("telephone", validerTelephone(v.telephone));
   if (v.email && v.email.trim() && !EMAIL.test(v.email.trim())) erreurs.email = "Adresse email invalide.";
-  const stands = entier(v.nb_stands);
-  if (!(stands >= 1 && stands <= maxStands)) erreurs.nb_stands = `Entre 1 et ${maxStands} stands.`;
-  const accompagnants = entier(v.nb_accompagnants);
-  if (!(accompagnants >= 0 && accompagnants <= maxAccompagnants)) {
-    erreurs.nb_accompagnants = `Entre 0 et ${maxAccompagnants} personnes.`;
-  }
   ajouter("description", texte(v.description, { min: 10, max: 500, libelle: "Description" }));
   if (v.electricite !== "oui" && v.electricite !== "non") erreurs.electricite = "Indiquez si vous avez besoin d'électricité.";
+  return erreurs;
+};
+
+/** Erreurs de l'étape 2 : règlement et consentement acceptés. */
+export const validerEngagements = (v) => {
+  const erreurs = {};
+  if (!v.reglement_accepte) erreurs.reglement_accepte = "Vous devez accepter le règlement pour envoyer la demande.";
   if (!v.consentement) erreurs.consentement = "Votre accord est nécessaire pour envoyer la demande.";
   return erreurs;
 };
 
-/** Corps de POST /stands à partir des valeurs saisies (aucun champ inutile envoyé). */
-export const construireCorps = (v, config, sitePiege = "") => ({
-  nom_prenoms: v.nom_prenoms.trim(),
-  entreprise: v.entreprise.trim(),
+/** Toutes les erreurs ({} si la demande peut être envoyée). */
+export const validerDemande = (v, config = {}) => ({ ...validerFiche(v, config), ...validerEngagements(v) });
+
+/**
+ * Corps de POST /stands à partir des valeurs saisies (aucun champ inutile envoyé). Le prix n'est pas envoyé : l'API le
+ * fixe d'après l'offre. Versions : celles des textes affichés (utils/stands/textes.js).
+ */
+export const construireCorps = (v, config, sitePiege = "") => {
+  const second = avecSecondExposant(config, v.offre);
+  return {
+    offre: v.offre,
+    nom_prenoms: v.nom_prenoms.trim(),
+    sexe: v.sexe,
+    exposant2_nom_prenoms: second ? v.exposant2_nom_prenoms.trim() : null,
+    exposant2_sexe: second ? v.exposant2_sexe : null,
+    entreprise: v.entreprise.trim(),
   domaine: v.domaine,
   domaine_precision: v.domaine === "Autre" ? v.domaine_precision.trim() : null,
-  telephone: normaliserTelephone(v.telephone),
-  email: v.email.trim() || null,
-  nb_stands: Number(v.nb_stands),
-  nb_accompagnants: Number(v.nb_accompagnants),
-  description: v.description.trim(),
-  electricite: v.electricite === "oui",
-  consentement: Boolean(v.consentement),
-  consentement_version: config.consentement_version,
-  jeton_formulaire: config.jeton_formulaire,
-  site_web: sitePiege || null,
-});
+    telephone: normaliserTelephone(v.telephone),
+    email: v.email.trim() || null,
+    description: v.description.trim(),
+    electricite: v.electricite === "oui",
+    consentement: Boolean(v.consentement),
+    consentement_version: VERSION_CONSENTEMENT,
+    reglement_accepte: Boolean(v.reglement_accepte),
+    reglement_version: VERSION_REGLEMENT,
+    jeton_formulaire: config.jeton_formulaire,
+    site_web: sitePiege || null,
+  };
+};
 
 /** Message d'erreur (ou "") pour le logo choisi, avant sa compression. */
 export const verifierLogo = (fichier) => {
