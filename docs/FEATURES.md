@@ -5,7 +5,7 @@
 
 | Fonctionnalité | Route | Fichiers | API (`/api/v1`) | Tests | État |
 |---|---|---|---|---|---|
-| Accueil : présentation, programme, tarifs, FAQ | `/` | `pages/LandingPage.jsx`, `components/Landing/*` | — | aucun | stable (contenu statique) |
+| Accueil : présentation, programme, tarifs, stands, FAQ | `/` | `pages/LandingPage.jsx`, `components/Landing/*` | — | Jest (section et bouton des stands, test de fumée) | stable (contenu statique) |
 | Inscription — réinscription (inscrit l'an dernier ?) | `/inscription` (écran préalable) | `pages/RegistrationPage.jsx`, `Registration/ReinscriptionRecherche.jsx`, `services/inscription.js`, `utils/inscription/*` | `GET /registrations/status`, `GET /registrations/reinscription/configuration`, `POST /registrations/reinscription/recherche`, `POST /registrations` (`reinscription`) | Jest (logique, service, parcours, paiement) | nouveau — recette navigateur à faire |
 | Inscription — photo d'identité (facultative) | `/inscription` (étape 1, confirmation) | `Registration/PhotoInscription.jsx`, `utils/inscription/photo.js`, `StepPayment.jsx`, `StepConfirmation.jsx` | `POST /registrations` (`jeton_photo`, `reinscription.reprendre_photo`), `POST /registrations/photo` | Jest (logique, composant, paiement, parcours) | nouveau — recette navigateur (téléphone) à faire |
 | Inscription — identité | `/inscription` (étape 1) | `StepPersonalInfo.jsx` | — | aucun | partiel |
@@ -16,7 +16,7 @@
 | Inscription des visiteurs | `/visiteurs` | `VisitorRegistrationPage.jsx` | `POST /visiteurs` | aucun | partiel |
 | Avis | `/avis` | `FeedbackPage.jsx` | `POST /feedback` | aucun | partiel |
 | Recensement des membres du CO (lien diffusé aux membres, sans lien public) | `/recensement-co` | `pages/RecensementCoPage.jsx`, `components/RecensementCo/*`, `services/recensementCo.js`, `utils/recensementCo/*` | `GET /co/configuration`, `POST /co/identification`, `POST /co/fiche`, `POST /co/photo` | Jest (logique, service, parcours) | nouveau — recette navigateur à faire |
-| Réservation de stand (exposants ; lien en pied de page d'accueil) | `/stands` | `pages/StandsPage.jsx`, `services/stands.js`, `utils/stands/validation.js` (composants et styles du recensement CO) | `GET /stands/configuration`, `POST /stands`, `POST /stands/logo` | Jest (validation, parcours) | nouveau — fermé tant que `STANDS_OPEN=false` ; texte de consentement à valider ; recette navigateur à faire |
+| Réservation de stand (exposants ; bouton du menu, section « Exposez au séminaire » et pied de page de l'accueil) | `/stands` | `pages/StandsPage.jsx`, `services/stands.js`, `utils/stands/validation.js`, `utils/stands/logo.js`, `utils/stands/textes.js` (règlement, consentement), `utils/stands/offres.js` (offres de l'accueil), `components/Landing/StandsSection.jsx` (champ photo `PhotoField`, composants et styles du recensement CO) | `GET /stands/configuration`, `POST /stands`, `POST /stands/logo` | Jest (validation, textes, logo, parcours en deux étapes, accueil) | nouveau — offres à prix fixe et règlement (2026-12-07) ; fermé tant que `STANDS_OPEN=false` ; consentement v2 à valider ; recette navigateur sur staging à faire |
 
 Comportement attendu côté API lorsque les inscriptions sont closes (`REGISTRATIONS_OPEN=false`) : refus de
 `POST /registrations` pour le public — affichage côté site **à vérifier** (`GET /registrations/status` n'est pas

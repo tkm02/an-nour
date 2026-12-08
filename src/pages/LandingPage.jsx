@@ -5,6 +5,7 @@ import FAQs from "../components/Landing/FAQ";
 import Hero from "../components/Landing/Hero";
 import PricingSection from "../components/Landing/PricingSection";
 import ProgramSection from "../components/Landing/ProgramSection";
+import StandsSection from "../components/Landing/StandsSection";
 import logoAnnour from "../images/ANNOUR LOGO.PNG";
 import "./LandingPage.css";
 import { EDITION, periodeCourte } from "../edition";
@@ -118,6 +119,16 @@ const LandingPage = () => {
                 <span className="nav-indicator"></span>
               </button>
             </li>
+            <li className="nav-item-stand">
+              {/* Réservation de stand (exposants) : bouton secondaire, l'inscription reste l'action principale */}
+              <button
+                type="button"
+                className="btn-stand"
+                onClick={() => navigate("/stands")}
+              >
+                Réserver un stand
+              </button>
+            </li>
             <li>
               <button
                 className="btn-inscription"
@@ -148,6 +159,7 @@ const LandingPage = () => {
       <Hero />
       <ProgramSection />
       <PricingSection />
+      <StandsSection />
       <FAQs />
 
       {/* Footer */}
