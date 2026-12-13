@@ -34,3 +34,12 @@
   align-items: flex-start;
   gap: 0.5rem;
 }
+
+/* Logo d'exposant : image entière sur fond blanc, comme sur le badge (aucun recadrage) */
+.co-apercu-photo-contain {
+  background: #ffffff;
+}
+
+.co-apercu-photo-contain img {
+  object-fit: contain;
+}

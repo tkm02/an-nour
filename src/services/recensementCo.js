@@ -38,7 +38,7 @@ const lireJson = async (reponse) => {
   }
 };
 
-const requete = async (chemin, { methode = "GET", json, formulaire, delaiMs = DELAI_REQUETE_MS } = {}) => {
+export const requete = async (chemin, { methode = "GET", json, formulaire, delaiMs = DELAI_REQUETE_MS } = {}) => {
   const url = `${urlApi()}/api/v1${chemin}`;
   const controleur = typeof AbortController !== "undefined" ? new AbortController() : null;
   const minuterie = controleur ? setTimeout(() => controleur.abort(), delaiMs) : null;
