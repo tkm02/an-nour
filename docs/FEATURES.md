@@ -12,7 +12,7 @@
 | Inscription — informations de santé | étape 2 | `StepHealthInfo.jsx` | — | aucun | partiel (données sensibles en `localStorage`) |
 | Inscription — choix du dortoir | étape 3 | `StepDormitory.jsx` | `GET /registrations/dortoirs` | aucun | partiel |
 | Inscription — paiement et reçu | étape 4 | `StepPayment.jsx`, `utils/cloudinaryUpload.js` | upload Cloudinary, `POST /registrations/verify-receipt`, `POST /registrations` | aucun | à risque (non testé, upload non signé) |
-| Inscription — confirmation et PDF | étape 5 | `StepConfirmation.jsx`, `PDFGenerator.jsx` | — | aucun | partiel |
+| Inscription — confirmation et reçu v2 (lot 7) | étape 5 | `StepConfirmation.jsx`, `PDFGenerator.jsx`, `utils/recu.js` | — (QR généré localement) | `PDFGenerator.test.js`, `utils/recu.test.js` | reçu v2 : sans données de santé, statut de paiement honnête ; rendu PDF à valider visuellement |
 | Inscription des visiteurs | `/visiteurs` | `VisitorRegistrationPage.jsx` | `POST /visiteurs` | aucun | partiel |
 | Avis | `/avis` | `FeedbackPage.jsx` | `POST /feedback` | aucun | partiel |
 | Recensement des membres du CO (lien diffusé aux membres, sans lien public) | `/recensement-co` | `pages/RecensementCoPage.jsx`, `components/RecensementCo/*`, `services/recensementCo.js`, `utils/recensementCo/*` | `GET /co/configuration`, `POST /co/identification`, `POST /co/fiche`, `POST /co/photo` | Jest (logique, service, parcours) | nouveau — recette navigateur à faire |

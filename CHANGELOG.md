@@ -4,6 +4,15 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — reçu d'inscription v2 (lot 7, 2026-12-14)
+- Nouveau reçu PDF (`PDFGenerator.jsx`, règles `utils/recu.js`) : charte commune (bleu, sarcelle, vert anis), QR plus
+  grand avec légende, matricule, statut de paiement **honnête** (« vérifié » seulement si l'API l'indique ; sinon
+  « preuve de paiement reçue, vérification en cours » ou « en attente »), photo d'identité si elle a été envoyée,
+  séjour et mode d'emploi en 3 étapes. **Plus aucune donnée de santé** sur le reçu (document qui circule).
+- QR code généré **dans le navigateur** (dépendance `qrcode` ^1.5.4, déjà utilisée par le back-office) : le matricule
+  n'est plus envoyé à `api.qrserver.com` (P-21 résolu). Contenu du QR inchangé (matricule seul).
+- Bouton « Télécharger mon reçu (PDF) » ; message d'erreur si la génération échoue.
+
 ### Modifié — stands : offres, exposants et règlement (2026-12-07, à déployer après l'API)
 - Fiche `/stands` en deux étapes. **Fiche** : choix de l'offre (Petit stand à 15 000 FCFA, Grand stand à 25 000 FCFA,
   offres et prix lus dans la configuration de l'API), nom, prénoms et sexe du titulaire, puis du second exposant pour
