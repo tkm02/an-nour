@@ -1,342 +1,256 @@
-// src/utils/PDFGenerator.js
+// Reçu d'inscription v2 (lot 7, maquette docs/taf/maquettes/07_recu_et_pwa.html du dossier parent) : A4 portrait,
+// charte commune (bleu #004576, sarcelle #2A665C, vert anis #AACD06), QR code généré dans le navigateur (aucun
+// service extérieur) et contenant seulement le matricule. Aucune donnée de santé (document qui circule).
+// Règles pures : src/utils/recu.js.
 import jsPDF from 'jspdf';
+import QRCode from 'qrcode';
 // Version réduite du logo (480 px) réservée au PDF : l'original (2517 px) produisait une fiche d'environ 15 Mo
 import logoAnnour from '../images/annour-logo-pdf.png';
 import { EDITION, sansAccents } from '../edition';
+import {
+  A_APPORTER, ETAPES_RECU, OPTIONS_QR, champsParticipant, emissionRecu, nomFichierRecu, paiementRecu,
+} from '../utils/recu';
+
+const BLEU = [0, 69, 118];
+const SARCELLE = [42, 102, 92];
+const ANIS = [170, 205, 6];
+const ENCRE = [17, 24, 39];
+const GRIS = [75, 85, 99];
+const FOND = [244, 246, 248];
+const TONS = {
+  ok: { fond: [232, 245, 233], texte: [22, 101, 52] },
+  info: { fond: [227, 242, 253], texte: [0, 69, 118] },
+  attente: { fond: [255, 243, 224], texte: [146, 64, 14] },
+  refus: { fond: [253, 236, 234], texte: [142, 27, 27] },
+};
+
+// Polices standard de jsPDF : texte sans diacritiques (P-29)
+const t = (texte) => sansAccents(String(texte ?? ''));
 
 const PDFGenerator = {
-  generateRegistrationPDF: (data, qrCodeUrl) => {
-    const doc = new jsPDF();
+  /**
+   * @param data inscription (personalInfo, dormitoryInfo, matricule, paymentInfo, paymentStatus)
+   * @param options { photo } : data URL de la photo d'identité envoyée (facultatif)
+   */
+  generateRegistrationPDF: async (data, { photo = null } = {}) => {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const W = doc.internal.pageSize.width;
+    const H = doc.internal.pageSize.height;
+    const M = 16;
+    const couleur = (c) => doc.setTextColor(c[0], c[1], c[2]);
+    const remplir = (c) => doc.setFillColor(c[0], c[1], c[2]);
+    const gras = () => doc.setFont('helvetica', 'bold');
+    const normal = () => doc.setFont('helvetica', 'normal');
+    const premiere = (texte, largeur) => doc.splitTextToSize(t(texte), largeur)[0] ?? '';
 
-
-    // Configuration
-    const pageWidth = doc.internal.pageSize.width;
-    const pageHeight = doc.internal.pageSize.height;
-    const margin = 20;
-
-    // Couleurs
-    const colors = {
-      primary: [15, 118, 110],
-      secondary: [20, 184, 166],
-      accent: [255, 215, 0],
-      dark: [10, 61, 46],
-      gray: [107, 114, 128],
-      success: [16, 185, 129],
-      background: [240, 253, 244]
-    };
-
-    // Fonction getValue
-    const getValue = (obj, path, defaultValue = 'N/A') => {
+    const personnel = data?.personalInfo || {};
+    const matricule = data?.matricule || data?.dormitoryInfo?.matricule || '';
+    let qr = '';
+    if (matricule) {
       try {
-        const keys = path.split('.');
-        let value = obj;
-        for (const key of keys) {
-          value = value?.[key];
-          if (value === undefined || value === null) return defaultValue;
-        }
-        return value || defaultValue;
+        qr = await QRCode.toDataURL(matricule, OPTIONS_QR);
       } catch {
-        return defaultValue;
+        qr = '';
       }
-    };
-
-    // ===== HEADER =====
-
-    for (let i = 0; i < 50; i++) {
-      const opacity = 1 - (i / 50);
-      doc.setFillColor(colors.primary[0], colors.primary[1], colors.primary[2]);
-      doc.setGState(new doc.GState({ opacity: opacity * 0.1 }));
-      doc.rect(0, i, pageWidth, 1, 'F');
     }
-    doc.setGState(new doc.GState({ opacity: 1 }));
 
-    doc.setFillColor(...colors.primary);
-    doc.rect(0, 0, pageWidth, 45, 'F');
+    // ===== EN-TÊTE : dégradé bleu → sarcelle, filet vert anis =====
+    const bandes = 40;
+    for (let i = 0; i < bandes; i++) {
+      const r = i / (bandes - 1);
+      doc.setFillColor(
+        Math.round(BLEU[0] + (SARCELLE[0] - BLEU[0]) * r),
+        Math.round(BLEU[1] + (SARCELLE[1] - BLEU[1]) * r),
+        Math.round(BLEU[2] + (SARCELLE[2] - BLEU[2]) * r),
+      );
+      doc.rect((W / bandes) * i, 0, W / bandes + 0.3, 42, 'F');
+    }
+    remplir(ANIS);
+    doc.rect(0, 42, W, 1.8, 'F');
 
-    doc.setFillColor(...colors.accent);
-    doc.rect(0, 43, pageWidth, 2, 'F');
+    doc.setFillColor(255, 255, 255);
+    doc.circle(M + 13, 21, 13, 'F');
+    try {
+      doc.addImage(logoAnnour, 'PNG', M + 3, 15.2, 20, 11.65);
+    } catch {
+      // logo indisponible : en-tête sans logo
+    }
 
-    // Logo
-    // Logo avec fond blanc arrondi
-// Logo style cercle premium
-try {
-  const logoWidth = 28;
-  const logoHeight = 16.32;
-
-  const circleSize = 30;      // Taille du cercle
-  const circleX = margin - 2; // Position X
-  const circleY = 5;          // Position Y
-
-  // Ombre douce (dégradée)
-  for (let i = 0; i < 12; i++) {
-    const opacity = 0.12 - i * 0.01;
-    if (opacity <= 0) break;
-
-    doc.setGState(new doc.GState({ opacity }));
-    doc.setFillColor(200, 200, 200);
-    doc.ellipse(circleX + circleSize / 2, circleY + circleSize / 2, (circleSize / 2) + i, (circleSize / 2) + i, 'F');
-  }
-
-  doc.setGState(new doc.GState({ opacity: 1 }));
-
-  // Cercle blanc propre
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(230, 230, 230);
-  doc.setLineWidth(0.5);
-  doc.circle(circleX + circleSize / 2, circleY + circleSize / 2, circleSize / 2, 'FD');
-
-  // Ajout du logo au centre du cercle
-  const imgX = circleX + (circleSize - logoWidth) / 2;
-  const imgY = circleY + (circleSize - logoHeight) / 2;
-
-  // 'FAST' : image compressée dans le PDF (sinon stockée sans compression)
-  doc.addImage(logoAnnour, 'PNG', imgX, imgY, logoWidth, logoHeight, 'logo-annour', 'FAST');
-
-} catch (error) {
-  throw error;
-}
-
-
-
-    // Titre
+    const xTitre = M + 32;
     doc.setTextColor(255, 255, 255);
+    gras();
+    doc.setFontSize(7.5);
+    doc.text('SEMINAIRE ISLAMIQUE ET MANAGERIAL', xTitre, 15);
     doc.setFontSize(22);
-    doc.setFont('helvetica', 'bold');
-    doc.text('SEMINAIRE AN-NOUR', pageWidth / 2, 18, { align: 'center' });
-
-    doc.setFontSize(28);
-    doc.setTextColor(...colors.accent);
-    doc.text(EDITION.numero, pageWidth / 2, 28, { align: 'center' });
-
+    doc.text('AN-NOUR', xTitre, 25);
+    couleur(ANIS);
+    doc.text(EDITION.numero, xTitre + doc.getTextWidth('AN-NOUR '), 25);
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(15);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Fiche d\'Inscription Officielle', pageWidth / 2, 38, { align: 'center' });
+    normal();
+    doc.setFontSize(8);
+    doc.text(premiere(`« ${EDITION.theme} »`, 92), xTitre, 32);
+    gras();
+    doc.setFontSize(11);
+    doc.text("RECU D'INSCRIPTION", W - M, 18, { align: 'right' });
+    normal();
+    doc.setFontSize(7.5);
+    doc.text(t(emissionRecu()), W - M, 23.5, { align: 'right' });
 
-    // ===== MATRICULE + QR =====
+    // ===== IDENTIFICATION : QR, matricule, nom, paiement, photo =====
+    const y = 54;
+    const qrTaille = 46;
+    doc.setDrawColor(BLEU[0], BLEU[1], BLEU[2]);
+    doc.setLineWidth(0.6);
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(M, y, qrTaille + 6, qrTaille + 6, 3, 3, 'FD');
+    if (qr) doc.addImage(qr, 'PNG', M + 3, y + 3, qrTaille, qrTaille);
+    remplir(BLEU);
+    doc.roundedRect(M + 6, y + qrTaille + 3.5, qrTaille - 6, 5, 2.5, 2.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    gras();
+    doc.setFontSize(6.5);
+    doc.text("SCANNEZ-MOI A L'ACCUEIL", M + (qrTaille + 6) / 2, y + qrTaille + 6.9, { align: 'center' });
 
-    let yPos = 55;
+    const xId = M + qrTaille + 14;
+    const largeurId = W - M - 34 - xId;
+    couleur(GRIS);
+    doc.setFontSize(7.5);
+    doc.text('MATRICULE', xId, y + 8);
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(17);
+    couleur(BLEU);
+    doc.text(matricule || 'N/A', xId, y + 16);
+    normal();
+    doc.setFontSize(14);
+    couleur(ENCRE);
+    doc.text(premiere((personnel.prenom || '').trim(), largeurId), xId, y + 26);
+    gras();
+    doc.text(premiere((personnel.nom || '').trim().toUpperCase(), largeurId), xId, y + 32.5);
 
-    doc.setFillColor(...colors.background);
-    doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 50, 5, 5, 'F');
+    const paiement = paiementRecu(data?.paymentStatus, Boolean(data?.paymentInfo?.transactionId));
+    const ton = TONS[paiement.ton];
+    remplir(ton.fond);
+    doc.roundedRect(xId, y + 38, largeurId, 7, 3.5, 3.5, 'F');
+    couleur(ton.texte);
+    doc.setFontSize(8);
+    doc.text(premiere(paiement.libelle, largeurId - 8), xId + 4, y + 42.6);
 
-    doc.setDrawColor(...colors.secondary);
-    doc.setLineWidth(1);
-    doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 50, 5, 5, 'S');
-
-    // QR Code
-    if (qrCodeUrl) {
+    const xPhoto = W - M - 30;
+    doc.setDrawColor(209, 213, 219);
+    doc.setLineWidth(0.4);
+    remplir(FOND);
+    doc.roundedRect(xPhoto, y, 30, 38, 2.5, 2.5, 'FD');
+    let photoOk = false;
+    if (photo) {
       try {
-        doc.addImage(qrCodeUrl, 'PNG', pageWidth - margin - 48, yPos + 5, 40, 40);
-        doc.setDrawColor(...colors.primary);
-        doc.setLineWidth(0.5);
-        doc.rect(pageWidth - margin - 48, yPos + 5, 40, 40, 'S');
-      } catch (error) {
-        throw error;
+        doc.addImage(photo, 'JPEG', xPhoto + 0.8, y + 0.8, 28.4, 36.4);
+        photoOk = true;
+      } catch {
+        photoOk = false;
       }
     }
+    if (!photoOk) {
+      normal();
+      doc.setFontSize(7);
+      couleur(GRIS);
+      doc.text('Photo', xPhoto + 15, y + 18, { align: 'center' });
+      doc.text("d'identite", xPhoto + 15, y + 22, { align: 'center' });
+    }
 
-    // Matricule
-    doc.setTextColor(...colors.dark);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.text('MATRICULE', margin + 10, yPos + 15);
-
-    // Repli sur le matricule de l'étape Dortoir, jusqu'ici inatteignable ('N/A' par défaut) (P-22)
-    const matricule = getValue(data, 'matricule', '') || getValue(data, 'dormitoryInfo.matricule');
-    doc.setFontSize(18);
-    doc.setTextColor(...colors.primary);
-    doc.text(matricule, margin + 10, yPos + 28);
-
-    // Badge paiement
-    doc.setFillColor(...colors.success);
-    doc.roundedRect(margin + 10, yPos + 35, 60, 8, 3, 3, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(9);
-    doc.text('PAIEMENT VALIDE', margin + 13, yPos + 41);
-
-    // ===== INFORMATIONS PARTICIPANT =====
-
-    yPos = 115;
-
-    doc.setFillColor(...colors.primary);
-    doc.rect(margin, yPos, pageWidth - 2 * margin, 10, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text('INFORMATIONS DU PARTICIPANT', margin + 5, yPos + 7);
-
-    yPos += 15;
-
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(...colors.gray);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 50, 3, 3, 'FD');
-
-    yPos += 10;
-
-    const nom = getValue(data, 'personalInfo.nom');
-    const prenom = getValue(data, 'personalInfo.prenom');
-    const nomComplet = `${prenom} ${nom}`.trim() || 'N/A';
-
-    const fields = [
-      { label: 'Nom complet', value: nomComplet },
-      { label: 'Sexe', value: getValue(data, 'personalInfo.sexe') === 'M' ? 'Masculin' : 'Feminin' },
-      { label: 'Age', value: `${getValue(data, 'personalInfo.age')} ans` },
-      { label: 'Commune', value: getValue(data, 'personalInfo.communeHabitation') },
-      { label: 'Niveau Scolaire', value: getValue(data, 'personalInfo.niveauAcademique') },
-      { label: 'Dortoir', value: getValue(data, 'dormitoryInfo.dortoir') },
-    ];
-
-    const colWidth = (pageWidth - 2 * margin - 20) / 2;
-
-    fields.forEach((field, index) => {
-      const col = index % 2;
-      const row = Math.floor(index / 2);
-      const x = margin + 10 + (col * (colWidth + 10));
-      const y = yPos + (row * 15);
-
-      doc.setTextColor(...colors.gray);
-      doc.setFontSize(8);
-      doc.setFont('helvetica', 'normal');
-      doc.text(field.label, x, y);
-
-      doc.setTextColor(...colors.dark);
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      const maxWidth = colWidth - 10;
-      const valueText = doc.splitTextToSize(field.value, maxWidth)[0];
-      doc.text(valueText, x, y + 6);
-    });
-
-    // ===== INFORMATIONS MEDICALES =====
-
-    yPos += 45;
-
-    doc.setFillColor(...colors.secondary);
-    doc.rect(margin, yPos, pageWidth - 2 * margin, 10, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text('INFORMATIONS MEDICALES', margin + 5, yPos + 7);
-
-    yPos += 15;
-
-    doc.setFillColor(255, 255, 255);
-    doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 35, 3, 3, 'FD');
-
-    yPos += 10;
-
-    // Allergie
-    doc.setTextColor(...colors.gray);
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Allergie', margin + 10, yPos);
-    doc.setTextColor(...colors.dark);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    // Textes de santé ramenés à une ligne dans le cadre (« ... » si tronqués) au lieu de déborder de la page (P-22)
-    const largeurSante = pageWidth - 2 * margin - 20;
-    const uneLigne = (texte) => {
-      const lignes = doc.splitTextToSize(String(texte), largeurSante);
-      return lignes.length > 1 ? `${lignes[0].trimEnd()}...` : lignes[0];
+    // ===== SECTIONS =====
+    const titreSection = (texte, yTitre) => {
+      gras();
+      doc.setFontSize(9.5);
+      couleur(BLEU);
+      doc.text(t(texte.toUpperCase()), M, yTitre);
+      remplir(ANIS);
+      doc.rect(M, yTitre + 1.8, 14, 0.9, 'F');
     };
-    const allergie = getValue(data, 'healthInfo.allergie');
-    doc.text(uneLigne(allergie), margin + 10, yPos + 6);
 
-    // Antecedent
-    doc.setTextColor(...colors.gray);
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Antecedent medical', margin + 10, yPos + 12);
-    doc.setTextColor(...colors.dark);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    const antecedent = getValue(data, 'healthInfo.antecedentMedical');
-    doc.text(uneLigne(antecedent), margin + 10, yPos + 18);
-
-    // ===== INFORMATIONS IMPORTANTES (NOUVEAU) =====
-
-    yPos = 240;
-
-    // Header avec icône
-    doc.setFillColor(...colors.accent);
-    doc.rect(margin, yPos, pageWidth - 2 * margin, 8, 'F');
-    doc.setTextColor(...colors.dark);
-    doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
-    doc.text('INFORMATIONS IMPORTANTES', margin + 5, yPos + 5.5);
-
-    yPos += 12;
-
-    // Card avec fond clair
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(...colors.gray);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 33, 3, 3, 'FD');
-
-    yPos += 5;
-
-    // Liste des informations
-    const importantInfo = [
-      { label: 'Dates', value: sansAccents(EDITION.periodeLongue) },
-      { label: 'Lieu', value: EDITION.lieu },
-      { label: 'Heure d\'arrivee', value: sansAccents(EDITION.arrivee) },
-      { label: 'A apporter', value: 'Effets personnels, vetements, toilette, Coran, cahier' },
-      { label: 'QR Code', value: 'Presentez cette fiche a l\'entree le jour J' },
-      { label: 'Contacts', value: "+225 0545844135/ +225 0142080535 / +2250787944973" },
-
-    ];
-
-    doc.setFontSize(9);
-    
-    importantInfo.forEach((info, index) => {
-      const y = yPos + (index * 5);
-      
-      // Label en gras
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(...colors.gray);
-      doc.text(`${info.label}:`, margin + 5, y);
-      
-      // Value normale
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(...colors.dark);
-      const maxWidth = pageWidth - 2 * margin - 40;
-      const wrappedText = doc.splitTextToSize(info.value, maxWidth);
-      doc.text(wrappedText[0], margin + 35, y);
+    let ys = 122;
+    titreSection('Participant', ys);
+    const champs = champsParticipant(personnel, data?.dormitoryInfo?.dortoir);
+    const colonne = (W - 2 * M - 8) / 2;
+    champs.forEach((c, i) => {
+      const x = M + (i % 2) * (colonne + 8);
+      const yc = ys + 9 + Math.floor(i / 2) * 11;
+      normal();
+      doc.setFontSize(7);
+      couleur(GRIS);
+      doc.text(t(c.libelle), x, yc);
+      gras();
+      doc.setFontSize(10);
+      couleur(ENCRE);
+      doc.text(premiere(c.valeur, colonne - 2), x, yc + 5);
+      doc.setDrawColor(229, 231, 235);
+      doc.setLineWidth(0.2);
+      doc.line(x, yc + 7.5, x + colonne, yc + 7.5);
     });
 
-    // ===== FOOTER =====
+    ys = 122 + 9 + Math.ceil(champs.length / 2) * 11 + 8;
+    titreSection('Votre séjour', ys);
+    const cartes = [
+      { titre: 'DATES', texte: EDITION.periodeLongue },
+      { titre: 'LIEU', texte: EDITION.lieu },
+      { titre: 'ARRIVEE', texte: EDITION.arrivee },
+    ];
+    const lCarte = (W - 2 * M - 8) / 3;
+    cartes.forEach((c, i) => {
+      const x = M + i * (lCarte + 4);
+      remplir(FOND);
+      doc.roundedRect(x, ys + 5, lCarte, 19, 2, 2, 'F');
+      remplir(ANIS);
+      doc.rect(x, ys + 5, 1.4, 19, 'F');
+      gras();
+      doc.setFontSize(6.5);
+      couleur(GRIS);
+      doc.text(c.titre, x + 4.5, ys + 10.5);
+      doc.setFontSize(8.5);
+      couleur(ENCRE);
+      doc.text(doc.splitTextToSize(t(c.texte), lCarte - 7).slice(0, 2), x + 4.5, ys + 15.5);
+    });
+    gras();
+    doc.setFontSize(8.5);
+    couleur(ENCRE);
+    doc.text('A apporter :', M, ys + 31);
+    normal();
+    doc.text(premiere(A_APPORTER, W - 2 * M - 22), M + 21, ys + 31);
 
-    yPos = pageHeight - 7;
+    ys += 42;
+    titreSection('Comment utiliser ce reçu', ys);
+    const lEtape = (W - 2 * M - 8) / 3;
+    ETAPES_RECU.forEach((e, i) => {
+      const x = M + i * (lEtape + 4);
+      remplir(BLEU);
+      doc.circle(x + 3.5, ys + 10, 3.5, 'F');
+      gras();
+      doc.setFontSize(8.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(String(i + 1), x + 3.5, ys + 11.2, { align: 'center' });
+      couleur(ENCRE);
+      doc.text(t(e.titre), x + 9, ys + 10.5);
+      normal();
+      doc.setFontSize(7.5);
+      couleur(GRIS);
+      doc.text(doc.splitTextToSize(t(e.texte), lEtape - 10).slice(0, 3), x + 9, ys + 15);
+    });
 
-    doc.setDrawColor(...colors.primary);
-    doc.setLineWidth(0.5);
-    doc.line(margin, yPos - 3, pageWidth - margin, yPos - 3);
-
+    // ===== PIED DE PAGE =====
+    const yPied = H - 20;
+    doc.setDrawColor(BLEU[0], BLEU[1], BLEU[2]);
+    doc.setLineWidth(0.4);
+    doc.line(M, yPied, W - M, yPied);
+    gras();
+    doc.setFontSize(7.5);
+    couleur(ENCRE);
+    doc.text(t(`Séminaire ${EDITION.nom} · AEEMCI · annour.ci`), M, yPied + 5);
+    normal();
     doc.setFontSize(7);
-    doc.setTextColor(...colors.gray);
-    doc.setFont('helvetica', 'normal');
-    doc.text(
-      'AN NOUR 2026 - 8eme edition | (c) 2026 Tous droits réservés',
-      pageWidth / 2,
-      yPos,
-      { align: 'center' }
-    );
+    couleur(GRIS);
+    doc.text(t('Ce reçu ne contient aucune donnée de santé. Authenticité vérifiable par le QR code.'), M, yPied + 9.5);
 
-    doc.setFontSize(6.5);
-    doc.text(
-      'Pour une spiritualite etincelante...',
-      pageWidth / 2,
-      yPos + 4,
-      { align: 'center' }
-    );
-
-
-    // Télécharger
-    const filename = `Fiche-Inscription-AnNour-${matricule}.pdf`;
-    doc.save(filename);
-  }
+    doc.save(nomFichierRecu(matricule));
+  },
 };
 
 export default PDFGenerator;

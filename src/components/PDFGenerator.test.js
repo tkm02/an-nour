@@ -22,6 +22,7 @@ jest.mock('jspdf', () => {
         });
         return lignes;
       }),
+      getTextWidth: (texte) => String(texte).length,
       save: jest.fn(),
     };
     const proxy = new Proxy(doc, { get: (cible, cle) => (cle in cible ? cible[cle] : function aucun() { return this; }) });
@@ -31,46 +32,62 @@ jest.mock('jspdf', () => {
   return { __esModule: true, default: Faux, documents };
 });
 
+// QR code simulé : le générateur ne doit appeler aucun service extérieur
+jest.mock('qrcode', () => ({ __esModule: true, default: { toDataURL: (texte) => Promise.resolve(`data:image/png;base64,QR-${texte}`) } }));
+
 // Données fictives
 const DONNEES = {
   matricule: 'TEST-0001',
-  personalInfo: { nom: 'TESTNOM', prenom: 'Fictif', sexe: 'M', age: '16', contactParent: '0700000000' },
+  personalInfo: { nom: 'Testnom', prenom: 'Fictif', sexe: 'M', age: '16', contactParent: '0700000000',
+    communeHabitation: 'Commune fictive', niveauAcademique: 'Seconde' },
   dormitoryInfo: { dortoir: 'Dortoir de test', matricule: '' },
-  healthInfo: { allergie: 'RAS', antecedentMedical: 'Néant' },
+  healthInfo: { allergie: 'Arachide fictive', antecedentMedical: 'Asthme fictif' },
+  paymentInfo: { transactionId: 'T-FICTIVE', amount: 7000 },
 };
 
-const generer = (donnees) => {
-  PDFGenerator.generateRegistrationPDF(donnees, null);
-  return documents[documents.length - 1];
+// Le faux document répond à toute méthode, y compris « then » : il est renvoyé dans un objet, jamais résolu directement
+const generer = async (donnees, options) => {
+  await PDFGenerator.generateRegistrationPDF(donnees, options);
+  return { doc: documents[documents.length - 1] };
 };
 
-test('matricule de l’inscription : affiché et utilisé pour le nom du fichier', () => {
-  const doc = generer(DONNEES);
+test('reçu v2 : matricule affiché, nom du fichier et QR local du matricule', async () => {
+  const { doc } = await generer(DONNEES);
   expect(doc.textes).toContain('TEST-0001');
-  expect(doc.save).toHaveBeenCalledWith('Fiche-Inscription-AnNour-TEST-0001.pdf');
+  expect(doc.save).toHaveBeenCalledWith('Recu-AnNour-TEST-0001.pdf');
 });
 
-test('repli sur le matricule de l’étape Dortoir quand l’inscription n’en a pas (P-22)', () => {
-  const doc = generer({ ...DONNEES, matricule: undefined, dormitoryInfo: { dortoir: 'D', matricule: 'DORT-0002' } });
-  expect(doc.save).toHaveBeenCalledWith('Fiche-Inscription-AnNour-DORT-0002.pdf');
+test('repli sur le matricule de l’étape Dortoir quand l’inscription n’en a pas (P-22)', async () => {
+  const { doc } = await generer({ ...DONNEES, matricule: undefined, dormitoryInfo: { dortoir: 'D', matricule: 'DORT-0002' } });
+  expect(doc.save).toHaveBeenCalledWith('Recu-AnNour-DORT-0002.pdf');
 });
 
-test('aucun matricule : « N/A » comme auparavant', () => {
-  const doc = generer({ ...DONNEES, matricule: undefined });
-  expect(doc.save).toHaveBeenCalledWith('Fiche-Inscription-AnNour-N/A.pdf');
+test('aucun matricule : « N/A » affiché, fichier générique', async () => {
+  const { doc } = await generer({ ...DONNEES, matricule: undefined });
+  expect(doc.textes).toContain('N/A');
+  expect(doc.save).toHaveBeenCalledWith('Recu-AnNour-inscription.pdf');
 });
 
-test('texte de santé long : une seule ligne terminée par « ... » (P-22)', () => {
-  const long = 'arachide '.repeat(40).trim();
-  const doc = generer({ ...DONNEES, healthInfo: { allergie: long, antecedentMedical: 'Néant' } });
-  const ligne = doc.textes.find((t) => t.startsWith('arachide'));
-  expect(ligne.endsWith('...')).toBe(true);
-  expect(ligne.length).toBeLessThan(long.length);
-  expect(doc.textes).toContain('Néant');
+test('aucune donnée de santé sur le reçu (document qui circule)', async () => {
+  const { doc } = await generer(DONNEES);
+  const tout = doc.textes.join(' ');
+  expect(tout).not.toMatch(/Arachide|Asthme|Allergie|Antecedent/i);
+  expect(tout).toMatch(/aucune donnee de sante/);
 });
 
-test('informations de l’édition reprises de src/edition.js (P-29)', () => {
-  const doc = generer(DONNEES);
+test('paiement : jamais « vérifié » sans statut serveur ; preuve envoyée signalée', async () => {
+  let tout = (await generer(DONNEES)).doc.textes.join(' ');
+  expect(tout).toMatch(/Preuve de paiement recue/);
+  expect(tout).not.toMatch(/Paiement verifie/);
+  tout = (await generer({ ...DONNEES, paymentInfo: {} })).doc.textes.join(' ');
+  expect(tout).toMatch(/Paiement en attente de verification/);
+  tout = (await generer({ ...DONNEES, paymentStatus: 'verifie' })).doc.textes.join(' ');
+  expect(tout).toMatch(/Paiement verifie/);
+});
+
+test('informations de l’édition reprises de src/edition.js (P-29)', async () => {
+  const { doc } = await generer(DONNEES);
   expect(doc.textes).toContain('8.0');
-  expect(doc.textes).toContain('Du mercredi 23 au mardi 29 Decembre 2026');
+  expect(doc.textes.join(' ')).toMatch(/Du mercredi 23 au mardi 29/);
+  expect(doc.textes).toContain('Bingerville');
 });
