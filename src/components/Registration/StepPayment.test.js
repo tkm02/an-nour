@@ -2,10 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axios from "axios";
 import StepPayment from "./StepPayment";
 import { CLE_INSCRIPTION } from "../../utils/inscription/stockage";
+import { chargerConfigurationReinscription } from "../../services/inscription";
 import { creerSessionWave, lireStatutPaiementWave } from "../../services/paiementWave";
 
 // axios (création de l'inscription) et les appels Wave de l'API sont simulés : aucun appel réseau
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn() } }));
+jest.mock("../../services/inscription", () => ({ chargerConfigurationReinscription: jest.fn() }));
 jest.mock("../../services/paiementWave", () => ({
   ...jest.requireActual("../../services/paiementWave"),
   creerSessionWave: jest.fn(),
@@ -46,6 +48,8 @@ beforeEach(() => {
   axios.post.mockImplementation((url) =>
     url.endsWith("/api/v1/registrations") ? Promise.resolve({ data: INSCRIPTION })
       : Promise.reject(new Error(`URL inattendue : ${url}`)));
+  chargerConfigurationReinscription.mockReset();
+  chargerConfigurationReinscription.mockResolvedValue({ ouvert: true, jeton_formulaire: "jeton-formulaire-fictif" });
   creerSessionWave.mockReset();
   creerSessionWave.mockResolvedValue(SESSION);
   lireStatutPaiementWave.mockReset();
@@ -66,7 +70,7 @@ const afficher = (props = {}) => {
   const onNext = jest.fn();
   const onPaiementConfirme = jest.fn();
   render(<StepPayment data={DONNEES} onNext={onNext} onPrevious={jest.fn()} montant={6000}
-    onPaiementConfirme={onPaiementConfirme} intervalleMs={20} {...props} />);
+    onPaiementConfirme={onPaiementConfirme} intervalleMs={20} delaiMinimalMs={0} {...props} />);
   return { onNext, onPaiementConfirme };
 };
 
@@ -182,6 +186,8 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     afficher();
     payer();
     fireEvent.click(screen.getByRole("button", { name: /préparation du paiement/i }));
+    // L'envoi attend d'abord le jeton du formulaire
+    await waitFor(() => expect(terminer).toBeDefined());
     terminer({ data: INSCRIPTION });
     await screen.findByText(/En attente de la confirmation de Wave/);
     expect(envoisInscription()).toHaveLength(1);
@@ -207,6 +213,55 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     payer();
     await screen.findByText(/En attente de la confirmation de Wave/);
     expect(screen.queryByRole("button", { name: /précédent/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("StepPayment — anti-robot de l'inscription", () => {
+  const REFUS = "Formulaire expiré ou envoyé trop vite, veuillez réessayer";
+
+  it("envoie le jeton du formulaire, sans le stocker ; champ piège absent s'il est vide", async () => {
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    const corps = envoisInscription()[0][1];
+    expect(corps.jeton_formulaire).toBe("jeton-formulaire-fictif");
+    expect(corps).not.toHaveProperty("site_web");
+    expect(window.sessionStorage.getItem(CLE_INSCRIPTION)).not.toMatch(/jeton-formulaire/);
+  });
+
+  it("attend le délai minimal avant l'envoi", async () => {
+    afficher({ delaiMinimalMs: 300 });
+    payer();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(envoisInscription()).toHaveLength(0);
+    await waitFor(() => expect(envoisInscription()).toHaveLength(1));
+    await screen.findByText(/En attente de la confirmation de Wave/);
+  });
+
+  it("jeton refusé : renouvelé, un seul nouvel essai", async () => {
+    axios.post.mockRejectedValueOnce(erreurAxios(400, REFUS));
+    chargerConfigurationReinscription.mockResolvedValueOnce({ ouvert: true, jeton_formulaire: "jeton-ancien" })
+      .mockResolvedValue({ ouvert: true, jeton_formulaire: "jeton-neuf" });
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(envoisInscription().map(([, corps]) => corps.jeton_formulaire)).toEqual(["jeton-ancien", "jeton-neuf"]);
+  });
+
+  it("jeton refusé deux fois : message, pas de boucle", async () => {
+    axios.post.mockRejectedValue(erreurAxios(400, REFUS));
+    afficher();
+    payer();
+    expect(await screen.findByRole("alert")).toHaveTextContent(REFUS);
+    expect(envoisInscription()).toHaveLength(2);
+  });
+
+  it("jeton indisponible : l'inscription est envoyée sans jeton (l'API décide)", async () => {
+    chargerConfigurationReinscription.mockRejectedValue(new Error("réseau"));
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(envoisInscription()[0][1]).not.toHaveProperty("jeton_formulaire");
   });
 });
 

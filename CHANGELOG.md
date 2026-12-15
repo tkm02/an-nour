@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sécurité — anti-robot et reprise du paiement (revue du 2026-12-15, lot B, à déployer après l'API)
+- Étape Paiement : `POST /registrations` envoie le jeton du formulaire (`hooks/useJetonFormulaire.js`, renouvelé une
+  fois s'il est refusé) et un champ piège. L'API peut ensuite exiger le jeton (`INSCRIPTION_JETON_OBLIGATOIRE`).
+- Nouvelle page `/inscription/paiement?j=…` : reprise du paiement d'une inscription par le lien renvoyé par
+  l'administration (matricule et montant seulement).
+
 ### Modifié — paiement Wave en ligne (2026-12-14)
 - Étape Paiement : bouton « Payer avec Wave ». L'inscription est enregistrée (en attente de paiement), la page Wave
   s'ouvre dans un nouvel onglet et l'étape interroge l'API. Le bouton « Terminer l'inscription » reste **grisé**
