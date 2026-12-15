@@ -9,10 +9,12 @@ import "./StepPayment.css";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 import { envoyerInscription as envoyerInscriptionApi } from "../../services/api";
 import { formaterMontant, INTERVALLE_STATUT_MS } from "../../services/paiementWave";
+import { DELAI_MINIMAL_MS, useJetonFormulaire } from "../../hooks/useJetonFormulaire";
 import { usePaiementWave } from "../../hooks/usePaiementWave";
 import { completerInscription, inscriptionComplete } from "../../utils/inscription/stockage";
 import {
   construireInscription,
+  formulaireExpire,
   MESSAGE_SESSION_REINSCRIPTION,
   typeErreurReinscription,
 } from "../../utils/inscription/reinscription";
@@ -32,7 +34,10 @@ const StepPayment = ({
   montant = null,
   onPaiementConfirme,
   intervalleMs = INTERVALLE_STATUT_MS,
+  delaiMinimalMs = DELAI_MINIMAL_MS,
 }) => {
+  const obtenirJeton = useJetonFormulaire({ delaiMinimalMs });
+  const champPiege = useRef(null);
   const paiement = usePaiementWave({ intervalleMs });
   const { etat: etape, session } = paiement;
   // Matricule de l'inscription créée (le jeton de paiement reste dans le hook, en mémoire uniquement)
@@ -43,8 +48,24 @@ const StepPayment = ({
 
   // ===== CRÉATION DE L'INSCRIPTION (une seule fois) =====
 
-  const envoyer = (jeton) =>
-    envoyerInscriptionApi(construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo)));
+  const poster = (jeton, jetonFormulaire) =>
+    envoyerInscriptionApi(
+      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo), {
+        jeton: jetonFormulaire,
+        siteWeb: champPiege.current?.value || "",
+      })
+    );
+
+  const envoyer = async (jeton) => {
+    const jetonFormulaire = await obtenirJeton();
+    try {
+      return await poster(jeton, jetonFormulaire);
+    } catch (error) {
+      // Jeton du formulaire refusé (page ouverte longtemps, serveur redémarré) : un seul nouvel essai
+      if (!formulaireExpire(error)) throw error;
+      return poster(jeton, await obtenirJeton({ renouveler: true }));
+    }
+  };
 
   const creerInscription = async () => {
     let reponse;
@@ -131,6 +152,13 @@ const StepPayment = ({
             <span className="label">Montant total</span>
             <span className="amount">{formaterMontant(montantAffiche)}</span>
           </div>
+        </div>
+
+        {/* Champ piège anti-robot (même logique que la recherche de réinscription), envoyé comme `site_web` */}
+        <div className="rco-piege" aria-hidden="true">
+          <label htmlFor="champ_controle_paiement">Laisser ce champ vide</label>
+          <input ref={champPiege} id="champ_controle_paiement" name="champ_controle_paiement" type="text" tabIndex={-1}
+            autoComplete="off" data-lpignore="true" data-1p-ignore="" data-bwignore="" defaultValue="" />
         </div>
 
         {(etape === "pret" || etape === "creation") && (

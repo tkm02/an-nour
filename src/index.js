@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import FeedbackPage from './pages/FeedbackPage';
+import InscriptionPaiementPage from './pages/InscriptionPaiementPage';
 import LandingPage from './pages/LandingPage';
 import PaiementRetourPage from './pages/PaiementRetourPage';
 import RecensementCoPage from './pages/RecensementCoPage';
@@ -26,6 +27,11 @@ const router = createBrowserRouter([
       {
         path: 'inscription',
         element: <RegistrationPage />
+      },
+      {
+        // Reprise du paiement d'une inscription (lien personnel renvoyé par l'administration)
+        path: 'inscription/paiement',
+        element: <InscriptionPaiementPage />
       },
       {
         path: 'visiteurs',
