@@ -9,7 +9,6 @@ const mockNaviguer = jest.fn();
 jest.mock("react-router-dom", () => ({ useNavigate: () => mockNaviguer }));
 jest.mock("axios", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("../components/PDFGenerator", () => ({ generateRegistrationPDF: jest.fn() }));
-jest.mock("../utils/cloudinaryUpload", () => ({ uploadToCloudinary: jest.fn() })); // non utilisé ici (journalise au chargement)
 jest.mock("../services/inscription", () => ({
   chargerStatutInscriptions: jest.fn(),
   chargerConfigurationReinscription: jest.fn(),

@@ -14,7 +14,6 @@
 
 # Zones sensibles
 /src/components/Registration/StepPayment.jsx     @tkm02 @ym-0-bm
-/src/utils/cloudinaryUpload.js                   @tkm02 @ym-0-bm
 /src/components/Registration/StepHealthInfo.jsx  @tkm02 @ym-0-bm
 /package.json                                    @tkm02 @ym-0-bm
 /package-lock.json                               @tkm02 @ym-0-bm
