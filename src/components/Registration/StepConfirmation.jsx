@@ -197,7 +197,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
             <div className="info-row payment-row">
               <span className="info-label">Statut paiement</span>
               <span className="info-value status-badge status-paid">
-                ✓ Payé ({data.paymentInfo?.amount?.toLocaleString() || '1000'} FCFA)
+                ✓ Payé avec Wave{typeof data.paymentInfo?.amount === 'number' ? ` (${data.paymentInfo.amount.toLocaleString()} FCFA)` : ''}
               </span>
             </div>
           </div>

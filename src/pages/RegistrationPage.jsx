@@ -55,9 +55,10 @@ const formulaireInitial = () => ({
     allergie: "RAS",
     antecedentMedical: "Néant",
   },
+  // Paiement en ligne Wave : montant fixé par l'API, renseigné à la confirmation du paiement
   paymentInfo: {
     status: "pending",
-    amount: 7000,
+    amount: null,
   },
 });
 
@@ -375,6 +376,8 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
             jetonReinscription={reinscription?.jeton || null}
             onRenouvelerReinscription={renouvelerReinscription}
             photo={photo}
+            montant={typeof statut?.fee === "number" ? statut.fee : null}
+            onPaiementConfirme={(montant) => updateFormData("paymentInfo", { status: "paye", amount: montant })}
             onPhotoApresCreation={async (statut, reponse) => {
               setPhotoEnvoi({ statut, jeton: reponse?.jeton_photo || null, url: reponse?.photo_url || null,
                 enCours: false });

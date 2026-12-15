@@ -14,12 +14,12 @@ const ETAPES = [
     texte: "Remplissez la fiche : vos coordonnées, votre activité et le nom de chaque exposant.",
   },
   {
-    titre: 'Acceptez le règlement',
-    texte: "Le règlement des exposants est affiché en entier avant l'envoi de votre demande.",
+    titre: 'Acceptez le règlement et payez avec Wave',
+    texte: "Le règlement des exposants est affiché en entier ; la demande est envoyée une fois le paiement Wave confirmé.",
   },
   {
-    titre: "L'organisation valide votre demande",
-    texte: 'Décision par email ou par téléphone ; le paiement se fait après validation.',
+    titre: "L'organisation étudie votre demande",
+    texte: 'Décision par email ou par téléphone ; paiement remboursé si la demande n’est pas retenue.',
   },
 ];
 
@@ -96,7 +96,9 @@ const StandsSection = () => {
               <path d="M10 3L9 4L14 9H3v2h11l-5 5 1 1 7-7-7-7z" fill="currentColor" />
             </svg>
           </button>
-          <p className="stands-note">Paiement après validation de votre demande par l'organisation.</p>
+          <p className="stands-note">
+            Paiement en ligne avec Wave à l'envoi de la demande, remboursé si elle n'est pas retenue.
+          </p>
         </div>
       </div>
     </section>

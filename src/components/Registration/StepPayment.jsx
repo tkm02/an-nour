@@ -1,10 +1,16 @@
 // src/components/Registration/StepPayment.jsx
+// Paiement en ligne Wave (décisions du 2026-12-14) : plus d'envoi de capture de reçu. Le bouton « Payer avec Wave »
+// enregistre l'inscription (en attente de paiement), ouvre la page Wave dans un nouvel onglet, puis l'étape attend
+// la confirmation du SERVEUR (webhook Wave ou lecture de la session). Le bouton « Terminer l'inscription » reste
+// grisé tant que l'API n'a pas répondu « paye ». Le montant est fixé par l'API (REGISTRATION_FEE). Contrat : dépôt
+// Backend, docs/features/PAIEMENT_WAVE.md.
 import React, { useRef, useState } from "react";
 import "./StepPayment.css";
-import { uploadToCloudinary } from "../../utils/cloudinaryUpload";
 import { getApiErrorMessage } from "../../utils/apiErrors";
-import { envoyerInscription as envoyerInscriptionApi, verifierRecu } from "../../services/api";
-import { completerInscription, ecrireInscription, inscriptionComplete } from "../../utils/inscription/stockage";
+import { envoyerInscription as envoyerInscriptionApi } from "../../services/api";
+import { formaterMontant, INTERVALLE_STATUT_MS } from "../../services/paiementWave";
+import { usePaiementWave } from "../../hooks/usePaiementWave";
+import { completerInscription, inscriptionComplete } from "../../utils/inscription/stockage";
 import {
   construireInscription,
   MESSAGE_SESSION_REINSCRIPTION,
@@ -22,248 +28,93 @@ const StepPayment = ({
   // Photo d'identité (en mémoire) : reprise de la photo de l'an dernier dans le corps, envoi après la création
   photo = PHOTO_VIDE,
   onPhotoApresCreation,
+  // Tarif annoncé par l'API (GET /registrations/status) ; le montant facturé est toujours celui du serveur
+  montant = null,
+  onPaiementConfirme,
+  intervalleMs = INTERVALLE_STATUT_MS,
 }) => {
-  const [paymentStatus, setPaymentStatus] = useState("pending");
-  const [transactionId, setTransactionId] = useState("");
-  const [receiptImage, setReceiptImage] = useState(null);
-  const [receiptPreview, setReceiptPreview] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
-  // Échec de l'envoi final : affiché quel que soit l'état de l'étape (P-23)
-  const [submitError, setSubmitError] = useState("");
-  const [ocrProgress, setOcrProgress] = useState(0);
-  const [verificationResult, setVerificationResult] = useState(null);
-  // Garde contre le double clic sur l'envoi final : un ref est lu immédiatement, contrairement à l'état
-  // `isUploading` qui n'est à jour qu'au rendu suivant
-  const envoiEnCours = useRef(false);
-  // const [registrationResponse, setRegistrationResponse] = useState(null);
+  const paiement = usePaiementWave({ intervalleMs });
+  const { etat: etape, session } = paiement;
+  // Matricule de l'inscription créée (le jeton de paiement reste dans le hook, en mémoire uniquement)
+  const [matricule, setMatricule] = useState(null);
+  const termine = useRef(false);
 
-  // Inscription individuelle uniquement : l'ancienne branche « multiple » (enfants) n'était jamais utilisée (P-22) ;
-  // tarif inchangé (P-20)
-  const totalAmount = 7000;
-  // const wavePaymentUrl = `https://pay.wave.com/m/M_ci_EG_sCkR022Up/c/ci/?amount=${totalAmount}`;
-  const wavePaymentUrl = `https://pay.wave.com/m/M_ci_yHETaU64Fenl/c/ci/?amount=${totalAmount}`;
+  const montantAffiche = paiement.montantPaye ?? session?.montant ?? montant;
 
-  // ===== VÉRIFICATION OCR VIA BACKEND =====
+  // ===== CRÉATION DE L'INSCRIPTION (une seule fois) =====
 
-  const verifyReceiptWithBackend = async (imageFile) => {
-    setIsUploading(true);
-    setOcrProgress(0);
-    setVerificationResult(null);
-    setUploadError("");
+  const envoyer = (jeton) =>
+    envoyerInscriptionApi(construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo)));
 
+  const creerInscription = async () => {
+    let reponse;
     try {
-      const formData = new FormData();
-      formData.append("file", imageFile);
-      formData.append("expected_amount", totalAmount);
-
-      setOcrProgress(20);
-
-      const response = await verifierRecu(formData, totalAmount, (progressEvent) => {
-        const progress = Math.round((progressEvent.loaded * 80) / progressEvent.total);
-        setOcrProgress(20 + progress);
-      });
-
-      setOcrProgress(100);
-
-      setVerificationResult(response.data);
-
-      if (!response.data.isValid) {
-        setUploadError(response.data.message);
-        return false;
-      }
-
-      return true;
+      reponse = await envoyer(jetonReinscription);
     } catch (error) {
-      if (error.response?.data?.message) {
-        setUploadError(error.response.data.message);
-      } else if (error.response) {
-        setUploadError("Erreur lors de la vérification. Veuillez réessayer.");
-      } else {
-        setUploadError(
-          "Impossible de contacter le serveur. Vérifiez votre connexion."
-        );
-      }
-      return false;
-    } finally {
-      setTimeout(() => {
-        setIsUploading(false);
-        setOcrProgress(0);
-      }, 500);
-    }
-  };
-
-  // ===== HANDLERS =====
-
-  const handleInitiatePayment = () => {
-    // Stockage de l'onglet, sans santé ni jeton (src/utils/inscription/stockage.js)
-    ecrireInscription({
-      ...data,
-      paymentInfo: {
-        status: "awaiting_proof",
-        amount: totalAmount,
-      },
-    });
-
-    window.open(wavePaymentUrl, "_blank");
-    setPaymentStatus("awaiting_proof");
-  };
-
-  const handleReceiptChange = async (e) => {
-    const file = e.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setUploadError("Veuillez sélectionner une image");
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      setUploadError("Image trop grande (max 10 MB)");
-      return;
-    }
-
-    setUploadError("");
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setReceiptPreview(reader.result);
-    };
-    reader.readAsDataURL(file);
-
-    const isValid = await verifyReceiptWithBackend(file);
-
-    if (isValid) {
-      setReceiptImage(file);
-    }
-  };
-
-   const handleUploadReceipt = async () => {
-    if (!receiptImage || !verificationResult?.isValid) {
-      setUploadError("Veuillez uploader une preuve valide");
-      return;
-    }
-
-    try {
-      setIsUploading(true);
-      setUploadError("");
-
-      // ✅ Upload vers Cloudinary
-      const uploadResult = await uploadToCloudinary(receiptImage);
-
-      if (!uploadResult.success) {
-        throw new Error(uploadResult.error || 'Échec upload image');
-      }
-
-      // Préparer les données de paiement avec URL Cloudinary
-      const paymentData = {
-        transactionId: verificationResult.extractedData.transactionId,
-        amount: verificationResult.extractedData.amount,
-        receiptUrl: uploadResult.url, // ✅ URL Cloudinary
-      };
-
-      // Conserver la preuve de paiement (stockage de l'onglet, sans santé ni jeton)
-      completerInscription({ paymentInfo: paymentData });
-
-      setTransactionId(verificationResult.extractedData.transactionId);
-      setPaymentStatus("completed");
-    } catch (error) {
-      setUploadError(
-        error.message || "Erreur lors de l'upload. Veuillez réessayer."
-      );
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  // Envoi final de l'inscription (aussi utilisé par « Réessayer » : ne relance jamais le paiement Wave)
-  const envoyerInscription = (jeton) =>
-    envoyerInscriptionApi(
-      // Identité, dortoir et santé lus en mémoire ; preuve de paiement lue dans le stockage de l'onglet
-      construireInscription(inscriptionComplete(data), jeton, optionsReprisePhoto(photo))
-    );
-
-  const handleConfirmPayment = async () => {
-    // Garde contre le double clic (bouton « Continuer » ou « Réessayer »)
-    if (envoiEnCours.current) return;
-    envoiEnCours.current = true;
-    try {
-      setIsUploading(true);
-      setSubmitError("");
-
-      let response;
-      try {
-        response = await envoyerInscription(jetonReinscription);
-      } catch (error) {
-        // Jeton de réinscription expiré (30 min) : nouvelle recherche automatique avec la saisie conservée en
-        // mémoire, puis un seul nouvel essai (le paiement déjà effectué n'est pas redemandé)
-        if (jetonReinscription && onRenouvelerReinscription && typeErreurReinscription(error) === "session") {
-          let nouveauJeton;
-          try {
-            nouveauJeton = await onRenouvelerReinscription();
-          } catch (renouvellement) {
-            if (renouvellement?.dejaInscrit) throw renouvellement;
-            throw Object.assign(new Error(MESSAGE_SESSION_REINSCRIPTION), { sessionReinscription: true });
-          }
-          response = await envoyerInscription(nouveauJeton);
-        } else {
-          throw error;
-        }
-      }
-
-      completerInscription({
-        registrationId: response.data.id,
-        matricule: response.data.matricule, // ✅ Matricule généré par le backend
-        qrCode: response.data.qrCode,
-        confirmedAt: response.data.confirmedAt,
-      });
-      // Photo : envoyée après la création ; un échec n'empêche jamais la confirmation (inscription déjà créée)
-      if (onPhotoApresCreation) {
+      // Jeton de réinscription expiré (30 min) : nouvelle recherche automatique, puis un seul nouvel essai
+      if (jetonReinscription && onRenouvelerReinscription && typeErreurReinscription(error) === "session") {
+        let nouveauJeton;
         try {
-          await onPhotoApresCreation(statutApresCreation(photo, response.data), response.data);
-        } catch {
-          // échec signalé à l'écran de confirmation (statut « echec »), sans journalisation
+          nouveauJeton = await onRenouvelerReinscription();
+        } catch (renouvellement) {
+          if (renouvellement?.dejaInscrit) throw renouvellement;
+          throw Object.assign(new Error(MESSAGE_SESSION_REINSCRIPTION), { sessionReinscription: true });
         }
-      }
-      // Passer à l'étape de confirmation
-      onNext();
-    } catch (error) {
-      // Aucune journalisation : l'erreur axios contient la charge envoyée (identité, santé) et la réponse.
-      // Message affiché dans chaque état de l'étape, avec « Réessayer » (P-23).
-      if (error?.sessionReinscription) {
-        setSubmitError(MESSAGE_SESSION_REINSCRIPTION);
-      } else if (error?.dejaInscrit || typeErreurReinscription(error) === "deja_inscrit") {
-        const detail = error?.response?.data?.detail || error?.message;
-        setSubmitError(
-          `${detail || "Vous êtes déjà inscrit(e) pour cette édition."} Si vous avez déjà payé, contactez ` +
-            "l'administration avec votre reçu."
-        );
+        reponse = await envoyer(nouveauJeton);
       } else {
-        setSubmitError(getApiErrorMessage(error, "Erreur lors de l'envoi des données. Veuillez réessayer."));
+        throw error;
       }
-    } finally {
-      envoiEnCours.current = false;
-      setIsUploading(false);
     }
+    const creee = reponse.data;
+    completerInscription({ registrationId: creee.id, matricule: creee.matricule, paymentStatus: "en_attente" });
+    // Photo : envoyée tout de suite (jeton de 30 min), sans bloquer le paiement ; un échec est signalé à la fin
+    if (onPhotoApresCreation) {
+      Promise.resolve()
+        .then(() => onPhotoApresCreation(statutApresCreation(photo, creee), creee))
+        .catch(() => {});
+    }
+    setMatricule(creee.matricule);
+    return creee.jeton_paiement;
   };
 
-  // ===== RENDER =====
+  const messageCreation = (error) => {
+    // Aucune journalisation : l'erreur axios contient la charge envoyée (identité, santé) et la réponse
+    if (error?.sessionReinscription) return MESSAGE_SESSION_REINSCRIPTION;
+    if (error?.dejaInscrit || typeErreurReinscription(error) === "deja_inscrit") {
+      const detail = error?.response?.data?.detail || error?.message;
+      return `${detail || "Vous êtes déjà inscrit(e) pour cette édition."} Pour toute question sur votre paiement, ` +
+        "contactez l'administration.";
+    }
+    return getApiErrorMessage(error, "Erreur lors de l'enregistrement de l'inscription. Veuillez réessayer.");
+  };
+
+  // ===== FIN : possible seulement une fois le paiement confirmé par l'API =====
+
+  const payer = () => paiement.payer(creerInscription, messageCreation);
+
+  const terminer = () => {
+    if (etape !== "paye" || termine.current) return;
+    termine.current = true;
+    const montantPaye = paiement.montantPaye;
+    completerInscription({ paymentStatus: "verifie", paymentInfo: { amount: montantPaye, methode: "wave" } });
+    onPaiementConfirme?.(montantPaye);
+    onNext();
+  };
+
+  // ===== RENDU =====
 
   return (
     <div className="step-form">
       <div className="form-header">
         <h2>💳 Paiement</h2>
-        <p>Finalisez votre inscription en effectuant le paiement</p>
+        <p>Finalisez votre inscription en payant en ligne avec Wave</p>
       </div>
 
       <div className="form-content">
-        {/* Récapitulatif */}
         <div className="payment-summary">
           <div className="summary-header">
             <h3>Récapitulatif</h3>
           </div>
-
           <div className="summary-body">
             <div className="summary-item">
               <span className="label">Participant</span>
@@ -276,21 +127,19 @@ const StepPayment = ({
               <span className="value">{data.dormitoryInfo.dortoir}</span>
             </div>
           </div>
-
           <div className="summary-total">
             <span className="label">Montant total</span>
-            <span className="amount">{totalAmount.toLocaleString()} FCFA</span>
+            <span className="amount">{formaterMontant(montantAffiche)}</span>
           </div>
         </div>
 
-        {/* Étape 1: Paiement Wave */}
-        {paymentStatus === "pending" && (
+        {(etape === "pret" || etape === "creation") && (
           <div className="payment-stage">
             <div className="payment-method-card">
               <div className="method-icon">📱</div>
               <div className="method-details">
                 <h4>Paiement Wave</h4>
-                <p>Paiement mobile money sécurisé et instantané</p>
+                <p>Paiement mobile money sécurisé, confirmé automatiquement</p>
               </div>
             </div>
 
@@ -300,311 +149,131 @@ const StepPayment = ({
                 <strong>Comment procéder ?</strong>
               </div>
               <ol className="info-steps">
-                <li>Cliquez sur le bouton "Payer avec Wave"</li>
-                <li>Complétez le paiement sur la page Wave</li>
+                <li>Cliquez sur « Payer avec Wave » : la page de paiement Wave s'ouvre dans un nouvel onglet.</li>
+                <li>Validez le paiement dans Wave (application ou code QR).</li>
                 <li>
-                  <strong>Prenez une capture d'écran de qualité :</strong>
-                  <ul className="quality-requirements">
-                    <li>
-                      ✓ Image <strong>nette et claire</strong> (pas floue)
-                    </li>
-                    <li>
-                      ✓ Tous les textes <strong>bien lisibles</strong>
-                    </li>
-                    <li>
-                      ✓ Reçu <strong>complet</strong> (pas coupé)
-                    </li>
-                    <li>✓ Bon éclairage (évitez les zones sombres)</li>
-                  </ul>
+                  Revenez sur cette page : le bouton « Terminer l'inscription » s'active <strong>automatiquement</strong>
+                  dès que Wave a confirmé votre paiement.
                 </li>
-                <li>Revenez ici et uploadez la capture</li>
               </ol>
-            </div>
-
-            <div className="alert alert-warning">
-              <span>⚠️</span>
-              <div>
-                <strong>Important !</strong> La qualité de votre capture est
-                cruciale. Une image floue ou mal cadrée sera automatiquement
-                rejetée.
-              </div>
             </div>
 
             <button
               type="button"
               className="btn btn-primary btn-payment"
-              onClick={handleInitiatePayment}
+              onClick={payer}
+              disabled={etape === "creation"}
             >
-              <span>💳</span>
-              Payer {totalAmount.toLocaleString()} FCFA avec Wave
+              {etape === "creation" ? (
+                <>
+                  <span className="spinner" aria-hidden="true"></span>
+                  Préparation du paiement…
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">💳</span>
+                  Payer {montantAffiche ? formaterMontant(montantAffiche) : ""} avec Wave
+                </>
+              )}
             </button>
           </div>
         )}
 
-        {/* Étape 2: Upload preuve */}
-        {paymentStatus === "awaiting_proof" && (
-          <div className="payment-stage">
-            <div className="upload-header">
-              <div className="upload-icon-large">📸</div>
-              <h3>Téléchargez votre preuve de paiement</h3>
-              <p>
-                Importez une capture d'écran nette de votre confirmation Wave
+        {etape === "attente" && (
+          <div className="payment-stage wave-attente" aria-live="polite">
+            <div className="wave-attente-entete">
+              <span className="spinner spinner-sombre" aria-hidden="true"></span>
+              <div>
+                <h3>En attente de la confirmation de Wave</h3>
+                <p>
+                  Terminez le paiement dans l'onglet Wave. Le bouton « Terminer l'inscription » s'activera dès que le
+                  paiement sera reçu. Ne fermez pas cette page.
+                </p>
+              </div>
+            </div>
+
+            {matricule && (
+              <p className="wave-matricule">
+                Inscription enregistrée sous le matricule <strong>{matricule}</strong> : elle sera confirmée à
+                réception du paiement. Ne recommencez pas le formulaire.
               </p>
-            </div>
+            )}
 
-            <div className="transaction-card">
-              <div className="transaction-amount">
-                {totalAmount.toLocaleString()} FCFA
-              </div>
-            </div>
-
-            {!receiptPreview ? (
-              <label htmlFor="receipt-upload" className="upload-zone">
-                <input
-                  type="file"
-                  id="receipt-upload"
-                  accept="image/*"
-                  onChange={handleReceiptChange}
-                  disabled={isUploading}
-                  className="visually-hidden"
-                />
-                <div className="upload-content">
-                  <div className="upload-icon">📤</div>
-                  <div className="upload-text">
-                    <p className="upload-title">
-                      Cliquez pour choisir une image
-                    </p>
-                    <p className="upload-hint">ou glissez-déposez ici</p>
-                  </div>
-                  <p className="upload-format">PNG, JPG, JPEG - Max 10 MB</p>
-                </div>
-              </label>
-            ) : (
-              <div className="preview-card">
-                <div className="preview-header">
-                  <h4>Aperçu de la capture</h4>
-                  <button
-                    type="button"
-                    className="btn-text"
-                    onClick={() => {
-                      setReceiptImage(null);
-                      setReceiptPreview(null);
-                      setVerificationResult(null);
-                      setUploadError("");
-                    }}
-                    disabled={isUploading}
-                  >
-                    Changer
-                  </button>
-                </div>
-                <div className="preview-image-wrapper">
-                  <img
-                    src={receiptPreview}
-                    alt="Aperçu"
-                    className="preview-image"
-                  />
-                </div>
+            {paiement.messageStatut && (
+              <div className="alert alert-warning" role="status">
+                <span aria-hidden="true">⚠️</span>
+                <span>{paiement.messageStatut}</span>
               </div>
             )}
 
-            {/* Progression */}
-            {isUploading && (
-              <div className="ocr-progress">
-                <div className="progress-bar">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${ocrProgress}%` }}
-                  >
-                    <span className="progress-text">{ocrProgress}%</span>
-                  </div>
-                </div>
-                <p className="progress-label">Vérification en cours...</p>
-              </div>
-            )}
-
-            {/* Résultat */}
-            {verificationResult && !isUploading && (
-              <div
-                className={`verification-result-simple ${
-                  verificationResult.isValid ? "valid" : "invalid"
-                }`}
+            {session?.wave_launch_url && (
+              <a
+                className={`btn ${paiement.ongletBloque ? "btn-primary" : "btn-secondary"} wave-lien`}
+                href={session.wave_launch_url}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                {verificationResult.isValid ? (
-                  <div className="result-success">
-                    <div className="success-icon">✓</div>
-                    <h4>{verificationResult.message}</h4>
-                    <p>Vous pouvez maintenant confirmer votre paiement</p>
-                  </div>
-                ) : (
-                  <div className="result-error">
-                    <div className="error-icon">✗</div>
-                    <h4>Vérification échouée</h4>
-                    <p>{verificationResult.message}</p>
-                  </div>
-                )}
-              </div>
+                {paiement.ongletBloque
+                  ? "Ouvrir la page de paiement Wave (ouverture automatique bloquée)"
+                  : "Rouvrir la page de paiement Wave"}
+              </a>
             )}
 
-            {uploadError && (
-              <div className="alert alert-error">
-                <span>⚠️</span>
-                <span>{uploadError}</span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleUploadReceipt}
-              disabled={
-                !receiptImage || !verificationResult?.isValid || isUploading
-              }
-            >
-              {isUploading ? (
-                <>
-                  <span className="spinner"></span>
-                  Upload en cours...
-                </>
-              ) : (
-                <>
-                  <span>✓</span>
-                  Confirmer le paiement
-                </>
-              )}
-            </button>
+            <div className="wave-actions">
+              <button type="button" className="btn btn-secondary" onClick={paiement.verifierMaintenant}
+                disabled={paiement.verification}>
+                {paiement.verification ? "Vérification…" : "J'ai payé : vérifier maintenant"}
+              </button>
+              <button type="button" className="btn-text" onClick={payer}>
+                Relancer le paiement
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Étape 3: Succès */}
-        {paymentStatus === "completed" && (
-          <div className="payment-stage success-stage">
-            <div className="success-animation">
-              <div className="success-checkmark">
-                <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
-                  <circle
-                    cx="40"
-                    cy="40"
-                    r="38"
-                    stroke="#10b981"
-                    strokeWidth="4"
-                  />
-                  <path
-                    d="M25 40L35 50L55 30"
-                    stroke="#10b981"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
+        {etape === "paye" && (
+          <div className="payment-stage wave-attente" aria-live="polite">
+            <div className="alert alert-success" role="status">
+              <span aria-hidden="true">✓</span>
+              <span>
+                Paiement confirmé par Wave ({formaterMontant(paiement.montantPaye)})
+                {matricule ? ` — matricule ${matricule}` : ""}. Terminez votre inscription.
+              </span>
             </div>
-
-            <h3 className="success-title">Preuve reçue avec succès !</h3>
-            <p className="success-text">
-              Votre paiement de{" "}
-              <strong>{totalAmount.toLocaleString()} FCFA</strong> est confirmé.
-            </p>
-
-            <div className="success-details">
-              {transactionId && (
-                <div className="detail-row">
-                  <span className="detail-label">Transaction</span>
-                  <span className="detail-value">{transactionId}</span>
-                </div>
-              )}
-              <div className="detail-row">
-                <span className="detail-label">Montant</span>
-                <span className="detail-value">
-                  {totalAmount.toLocaleString()} FCFA
-                </span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Statut</span>
-                <span className="detail-value status-success">
-                  <span className="status-dot"></span>
-                  Validé
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleConfirmPayment}
-              disabled={isUploading}
-            >
-              {isUploading ? (
-                <>
-                  <span className="spinner"></span>
-                  Finalisation...
-                </>
-              ) : (
-                <>
-                  Continuer
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 5l7 7-7 7"
-                    />
-                  </svg>
-                </>
-              )}
-            </button>
           </div>
         )}
 
-        {/* Échec de l'envoi final : visible dans chaque état, relance sans nouveau paiement */}
-        {submitError && (
+        {paiement.erreur && (
           <div className="alert alert-error" role="alert">
             <span aria-hidden="true">⚠️</span>
-            <span>{submitError}</span>
-            <button
-              type="button"
-              className="btn-text"
-              onClick={handleConfirmPayment}
-              disabled={isUploading}
-            >
-              Réessayer
-            </button>
+            <span>{paiement.erreur}</span>
           </div>
         )}
       </div>
 
-      {/* Navigation */}
-      {(paymentStatus === "pending" || paymentStatus === "awaiting_proof") && (
-        <div className="form-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={onPrevious}
-            disabled={isUploading}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
+      <div className="form-actions wave-form-actions">
+        {etape === "pret" && !paiement.objetCree && (
+          <button type="button" className="btn btn-secondary" onClick={onPrevious}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Précédent
           </button>
-        </div>
-      )}
+        )}
+        {/* Grisé tant que le paiement n'est pas confirmé par l'API (décision du 2026-12-14) */}
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={terminer}
+          disabled={etape !== "paye"}
+          aria-describedby={etape !== "paye" ? "fin-inscription-aide" : undefined}
+        >
+          Terminer l'inscription
+        </button>
+        {etape !== "paye" && (
+          <p id="fin-inscription-aide" className="wave-aide">Disponible une fois le paiement confirmé par Wave.</p>
+        )}
+      </div>
     </div>
   );
 };
