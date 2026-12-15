@@ -5,7 +5,7 @@ Constitution du dépôt pour l'IA et les contributeurs. Elle reprend les règles
 
 ## 1. Projet
 Site public du **Séminaire Islamique et Managérial An-Nour** : page d'accueil (programme, tarifs, FAQ), **inscription
-des séminaristes** en 5 étapes (identité, santé, dortoir, paiement avec reçu, confirmation + PDF), inscription des
+des séminaristes** en 5 étapes (identité, santé, dortoir, paiement Wave en ligne, confirmation + PDF), inscription des
 visiteurs, dépôt d'avis. Public anonyme, aucune authentification. Consomme l'API FastAPI (`ym-0-bm/An-Nour-Backend`).
 Vue d'ensemble des 4 dépôts et docs transverses : dépôt Backend, `docs/SYSTEME_GLOBAL.md`.
 
@@ -43,7 +43,7 @@ npm run build                            # build de production (ESLint CRA inclu
 | Édition affichée (numéro, thème, dates, lieu) | `src/edition.js` (+ titre de `public/index.html`, `public/manifest.json`) |
 | Page d'accueil | `src/pages/LandingPage.jsx`, `src/components/Landing/` (Hero, Programme, Tarifs, Stands, FAQ) |
 | Parcours d'inscription | `src/pages/RegistrationPage.jsx`, `src/components/Registration/Step*.jsx`, `Stepper.jsx` |
-| Reçu de paiement (upload, vérification) | `src/components/Registration/StepPayment.jsx`, `src/utils/cloudinaryUpload.js` |
+| Paiement Wave (inscription, retour, stand) | `src/components/Registration/StepPayment.jsx`, `src/services/paiementWave.js`, `src/pages/PaiementRetourPage.jsx`, `src/pages/StandPaiementPage.jsx` |
 | PDF de confirmation | `src/components/PDFGenerator.jsx` |
 | Visiteurs, avis | `src/pages/VisitorRegistrationPage.jsx`, `FeedbackPage.jsx`, `src/services/api.js` |
 | CI/CD | `.github/workflows/frontend-ci-cd.yml` (build + déploiement Vercel) |
@@ -53,7 +53,8 @@ Voir `docs/CONVENTIONS.md`, `docs/DESIGN_SYSTEM.md`, `docs/UX_GUIDELINES.md`. En
 un CSS par composant, appels à l'API avec le préfixe `/api/v1`, textes en français.
 
 ## 6. Zones sensibles (validation humaine obligatoire avant modification)
-- `src/components/Registration/StepPayment.jsx`, `src/utils/cloudinaryUpload.js` (paiement, reçus, upload public).
+- `src/components/Registration/StepPayment.jsx`, `src/services/paiementWave.js`, `src/pages/PaiementRetourPage.jsx`,
+  `src/pages/StandPaiementPage.jsx` (paiement Wave).
 - `src/components/Registration/StepHealthInfo.jsx` et toute donnée de santé collectée.
 - `.env.example`, `package.json`/`package-lock.json`, `.github/workflows/*` (déploiement production).
 
