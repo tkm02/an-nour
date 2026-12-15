@@ -46,18 +46,6 @@ describe('parcours d’inscription (axios) centralisé (P-09) : mêmes appels qu
     expect(axios.get).toHaveBeenCalledWith(`${API_URL}/api/v1/registrations/dortoirs`, { params: { sexe: 'F' } });
   });
 
-  test('verifierRecu : POST multipart avec expected_amount en paramètre et suivi de progression', async () => {
-    axios.post.mockResolvedValue({ data: { isValid: true } });
-    const formulaire = new FormData();
-    const progression = jest.fn();
-    await api.verifierRecu(formulaire, 7000, progression);
-    expect(axios.post).toHaveBeenCalledWith(`${API_URL}/api/v1/registrations/verify-receipt`, formulaire, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      params: { expected_amount: 7000 },
-      onUploadProgress: progression,
-    });
-  });
-
   test('envoyerInscription : POST /api/v1/registrations en JSON, charge transmise telle quelle', async () => {
     axios.post.mockResolvedValue({ data: { matricule: 'TEST-0001' } });
     const charge = { personalInfo: { nom: 'TESTNOM' } };

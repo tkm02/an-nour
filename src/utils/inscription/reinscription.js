@@ -121,11 +121,7 @@ export const construireInscription = (source, jetonReinscription = null, options
       // revue des lots 3-4 : jamais envoyé sans donnée de santé déclarée
       consentementSante: Boolean(source.healthInfo?.consentementSante) && santeRenseignee(source.healthInfo || {}),
     },
-    paymentInfo: {
-      transactionId: source.paymentInfo?.transactionId,
-      receiptUrl: source.paymentInfo?.receiptUrl,
-      amount: source.paymentInfo?.amount,
-    },
+    // Plus de paymentInfo (2026-12-14) : paiement en ligne Wave après la création, montant fixé par l'API
   };
   if (jetonReinscription) {
     // optionsPhoto : reprise de la photo de l'an dernier ({reprendre_photo, consentement_photo}, utils/inscription/photo.js)

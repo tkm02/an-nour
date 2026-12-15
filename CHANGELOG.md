@@ -4,6 +4,20 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — paiement Wave en ligne (2026-12-14)
+- Étape Paiement : bouton « Payer avec Wave ». L'inscription est enregistrée (en attente de paiement), la page Wave
+  s'ouvre dans un nouvel onglet et l'étape interroge l'API. Le bouton « Terminer l'inscription » reste **grisé**
+  tant que l'API n'a pas renvoyé le statut « paye » (webhook Wave ou relecture de la session). Montant fixé par l'API.
+- Stands : le paiement Wave se fait **à l'envoi du formulaire, avant la validation** par l'organisation (hook commun
+  `hooks/usePaiementWave.js`). « Payer X FCFA avec Wave » crée la demande puis ouvre Wave ; « Envoyer ma demande »
+  reste grisé jusqu'au paiement confirmé. Demande non retenue : remboursement annoncé.
+- Nouvelles pages `/paiement/retour` (retour de Wave : statut, relance en cas d'échec) et `/stands/paiement`
+  (reprise du paiement d'une demande de stand par le lien renvoyé par l'organisation).
+- Textes FAQ, stands et confirmation mis à jour.
+
+### Supprimé — envoi de la capture du reçu (2026-12-14)
+- Plus d'upload du reçu ni de `POST /registrations/verify-receipt` (`verifierRecu` retiré de `services/api.js`).
+
 ### Modifié — reçu d'inscription v2 (lot 7, 2026-12-14)
 - Nouveau reçu PDF (`PDFGenerator.jsx`, règles `utils/recu.js`) : charte commune (bleu, sarcelle, vert anis), QR plus
   grand avec légende, matricule, statut de paiement **honnête** (« vérifié » seulement si l'API l'indique ; sinon
