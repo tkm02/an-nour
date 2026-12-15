@@ -121,6 +121,7 @@ const PaiementRetourPage = ({
                 Votre inscription (matricule <strong>{donnees.reference}</strong>) est payée ({formaterMontant(
                   donnees.montant)}).
               </p>
+              {donnees.message && <p><strong>{donnees.message}</strong></p>}
               <p>
                 Retournez sur l'onglet de votre inscription et cliquez sur « Terminer l'inscription » pour obtenir votre
                 reçu (PDF). Si vous l'avez fermé, notez ce matricule et présentez-le à l'accueil du séminaire.

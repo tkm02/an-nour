@@ -75,6 +75,8 @@ const InscriptionPaiementPage = ({ naviguer = (url) => window.location.assign(ur
         <div className="rco-alerte rco-alerte-succes" role="status">
           <p className="rco-alerte-titre">Votre inscription est payée ✓</p>
           {details}
+          {/* Payée après expiration, dortoir complet : le message de l'API prévient la personne */}
+          {inscription.message && <p><strong>{inscription.message}</strong></p>}
           <p>Notez votre matricule et présentez-le à l'accueil du séminaire.</p>
         </div>
       );

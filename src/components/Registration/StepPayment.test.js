@@ -98,6 +98,21 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
+  it("annonce la date limite de paiement seulement si l'API en donne une", async () => {
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(screen.queryByText(/expirera/)).not.toBeInTheDocument();
+  });
+
+  it("date limite : l'inscription expirera et la place sera libérée", async () => {
+    axios.post.mockResolvedValue({ data: { ...INSCRIPTION, paiement_limite_at: "2026-12-20T14:05:00" } });
+    afficher();
+    payer();
+    expect(await screen.findByText("20/12/2026 à 14 h 05")).toBeInTheDocument();
+    expect(screen.getByText(/votre place de dortoir sera libérée/)).toBeInTheDocument();
+  });
+
   it("« Terminer l'inscription » reste grisé tant que l'API n'a pas répondu « paye »", async () => {
     const { onNext, onPaiementConfirme } = afficher();
     const terminer = () => screen.getByRole("button", { name: /terminer l'inscription/i });

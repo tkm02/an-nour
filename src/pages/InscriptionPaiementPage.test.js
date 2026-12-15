@@ -51,6 +51,19 @@ describe("InscriptionPaiementPage", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("payée en retard, dortoir complet : message de l'API affiché", async () => {
+    lireStatutPaiementWave.mockResolvedValue({ ...INSCRIPTION, statut: "paye", message: "Le dortoir choisi est complet" });
+    afficher();
+    expect(await screen.findByText("Le dortoir choisi est complet")).toBeInTheDocument();
+  });
+
+  it("inscription expirée : message de l'API, aucun paiement possible", async () => {
+    lireStatutPaiementWave.mockRejectedValue({ status: 409, data: { detail: "Cette inscription a expiré" } });
+    afficher();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cette inscription a expiré");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("payée entre-temps : page actualisée au clic, sans redirection", async () => {
     lireStatutPaiementWave.mockResolvedValueOnce(INSCRIPTION).mockResolvedValue({ ...INSCRIPTION, statut: "paye" });
     creerSessionWave.mockResolvedValue({ statut: "paye", wave_launch_url: null });

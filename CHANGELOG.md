@@ -4,6 +4,10 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — expiration des inscriptions impayées (2026-12-15, à déployer après l'API)
+- Étape Paiement : date limite affichée après l'enregistrement, si l'API applique la règle des 5 jours.
+- Pages de paiement : message de l'API affiché quand un paiement en retard trouve le dortoir complet.
+
 ### Sécurité — en-têtes et dépendances (revue du 2026-12-15, lot C)
 - `vercel.json` : Content-Security-Policy (aucun script d'un autre domaine), anti-cadre, `nosniff`,
   Referrer-Policy et Permissions-Policy.
