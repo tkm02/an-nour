@@ -10,7 +10,7 @@ visiteurs, dépôt d'avis. Public anonyme, aucune authentification. Consomme l'A
 Vue d'ensemble des 4 dépôts et docs transverses : dépôt Backend, `docs/SYSTEME_GLOBAL.md`.
 
 Stack **réelle** : Create React App (`react-scripts` 5.0.1) · React 19.2 · React Router 7 (`createBrowserRouter`) ·
-JavaScript (JSX) · CSS par composant · axios/fetch · Cloudinary (upload navigateur, preset non signé) · jspdf ·
+JavaScript (JSX) · CSS par composant · axios/fetch · jspdf ·
 Jest + Testing Library (via CRA) · Vercel.
 
 ## 2. Principes

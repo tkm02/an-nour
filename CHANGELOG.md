@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sécurité — en-têtes et dépendances (revue du 2026-12-15, lot C)
+- `vercel.json` : Content-Security-Policy (aucun script d'un autre domaine), anti-cadre, `nosniff`,
+  Referrer-Policy et Permissions-Policy.
+- `npm audit fix` sans rupture ; les alertes restantes viennent des outils de build de `react-scripts`.
+- Retrait de `utils/cloudinaryUpload.js`, inutilisé depuis la fin de l'envoi des reçus, et de ses variables.
+
 ### Sécurité — anti-robot et reprise du paiement (revue du 2026-12-15, lot B, à déployer après l'API)
 - Étape Paiement : `POST /registrations` envoie le jeton du formulaire (`hooks/useJetonFormulaire.js`, renouvelé une
   fois s'il est refusé) et un champ piège. L'API peut ensuite exiger le jeton (`INSCRIPTION_JETON_OBLIGATOIRE`).

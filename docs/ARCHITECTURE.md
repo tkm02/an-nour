@@ -15,7 +15,6 @@ src/
 │   ├── PDFGenerator.jsx     # PDF de confirmation (jspdf)
 │   └── ReviewSummary.jsx
 ├── services/api.js          # createVisitor, createFeedback (+ fonctions inutilisées getRegistrations, update…)
-├── utils/cloudinaryUpload.js# upload non signé vers Cloudinary
 └── images/                  # logos
 ```
 
@@ -35,7 +34,7 @@ Visiteurs : `POST /api/v1/visiteurs` ; avis : `POST /api/v1/feedback` (routes pu
 ## 3. Configuration
 `REACT_APP_API_URL` = URL de base **sans** `/api/v1` (les composants ajoutent `/api/v1/...`), lue **uniquement** par
 `src/config.js` (`API_URL`) : obligatoire en production (erreur explicite au chargement sinon, aucun repli), repli
-sur `http://localhost:8000` en développement et en test (P-19). `REACT_APP_CLOUDINARY_CLOUD_NAME`, `REACT_APP_CLOUDINARY_UPLOAD_PRESET`.
+sur `http://localhost:8000` en développement et en test (P-19).
 
 ## 4. Points d'attention
 - Les fonctions `createRegistration`, `getRegistrations`, `getRegistration`, `updateRegistration`,
@@ -43,6 +42,6 @@ sur `http://localhost:8000` en développement et en test (P-19). `REACT_APP_CLOU
   part (code mort).
 - `tesseract.js`, `scribe.js-ocr`, le SDK serveur `cloudinary` et `@cloudinary/*`, sans usage dans `src/`, ont été
   retirés ; `@testing-library/*` est en `devDependencies` (P-08, vague 3, 2026-11-29). L'envoi de reçus a été
-  supprimé le 2026-12-14 (paiement Wave par l'API) : `utils/cloudinaryUpload.js` n'est plus utilisé (retrait à
-  faire avec les variables `REACT_APP_CLOUDINARY_*`, voir `TECH_DEBT.md`).
+  supprimé le 2026-12-14 (paiement Wave par l'API) , puis `utils/cloudinaryUpload.js` et
+  les variables `REACT_APP_CLOUDINARY_*` le 2026-12-15.
 - Outil de build CRA non maintenu. Décisions existantes : `adr/0001-etat-initial-et-choix-existants.md`.

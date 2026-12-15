@@ -49,7 +49,7 @@ Baseline : voir `docs/TESTING.md` §2 (suite exécutable depuis la vague 1 de de
   mentionnée dans la PR.
 
 ## Zones sensibles
-`src/components/Registration/StepPayment.jsx`, `src/utils/cloudinaryUpload.js`,
+`src/components/Registration/StepPayment.jsx`,
 `src/components/Registration/StepHealthInfo.jsx` (et toute donnée de santé collectée), `.env.example`,
 `package.json`/`package-lock.json`, `.github/workflows/*`.
 
