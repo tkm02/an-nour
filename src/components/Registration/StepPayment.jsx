@@ -18,6 +18,7 @@ import {
   MESSAGE_SESSION_REINSCRIPTION,
   typeErreurReinscription,
 } from "../../utils/inscription/reinscription";
+import { formaterLimite } from "../../utils/inscription/limitePaiement";
 import { optionsReprisePhoto, PHOTO_VIDE, statutApresCreation } from "../../utils/inscription/photo";
 
 const StepPayment = ({
@@ -42,6 +43,8 @@ const StepPayment = ({
   const { etat: etape, session } = paiement;
   // Matricule de l'inscription créée (le jeton de paiement reste dans le hook, en mémoire uniquement)
   const [matricule, setMatricule] = useState(null);
+  // Date après laquelle l'inscription impayée expire (null : l'API n'applique pas cette règle)
+  const [limite, setLimite] = useState("");
   const termine = useRef(false);
 
   const montantAffiche = paiement.montantPaye ?? session?.montant ?? montant;
@@ -95,6 +98,7 @@ const StepPayment = ({
         .catch(() => {});
     }
     setMatricule(creee.matricule);
+    setLimite(formaterLimite(creee.paiement_limite_at));
     return creee.jeton_paiement;
   };
 
@@ -224,6 +228,10 @@ const StepPayment = ({
               <p className="wave-matricule">
                 Inscription enregistrée sous le matricule <strong>{matricule}</strong> : elle sera confirmée à
                 réception du paiement. Ne recommencez pas le formulaire.
+                {limite && (
+                  <> Sans paiement avant le <strong>{limite}</strong>, elle expirera et votre place de dortoir sera
+                  libérée.</>
+                )}
               </p>
             )}
 

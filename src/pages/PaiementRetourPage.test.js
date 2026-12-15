@@ -43,6 +43,13 @@ describe("PaiementRetourPage", () => {
     expect(lireStatutPaiementWave).toHaveBeenCalledWith("jeton-fictif");
   });
 
+  it("inscription payée en retard, dortoir complet : message de l'API affiché", async () => {
+    lireStatutPaiementWave.mockResolvedValue({ ...STATUT, statut: "paye", message: "Le dortoir choisi est complet" });
+    afficher();
+    expect(await screen.findByText("Paiement confirmé ✓")).toBeInTheDocument();
+    expect(screen.getByText("Le dortoir choisi est complet")).toBeInTheDocument();
+  });
+
   it("stand payé : référence du stand", async () => {
     lireStatutPaiementWave.mockResolvedValue({ ...STATUT, objet: "stand", reference: "STD-TEST", statut: "paye" });
     afficher();
