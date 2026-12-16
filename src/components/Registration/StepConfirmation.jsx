@@ -249,11 +249,11 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
       <div className="contact-support">
         <p>Besoin d'aide ? Contactez-nous</p>
         <div className="support-contacts">
-          <a href="tel:+2250545844135" className="support-link">
-            📞 05 45 84 41 35
-          </a>
           <a href="tel:+2250142080537" className="support-link">
             📞 01 42 08 05 37
+          </a>
+          <a href="tel:+2250574416529" className="support-link">
+            📞 05 74 41 65 29
           </a>
           <a href="tel:+2250787944973" className="support-link">
             📞 07 87 94 49 73

@@ -137,19 +137,19 @@ const PricingSection = () => {
             <div className="contact-content">
               <p className="contact-title">Une question sur le séminaire ?</p>
               <div className="contact-numbers">
-                <a href="tel:+2250545844135" className="contact-link">
-                  <span className="link-icon">📞</span>
-                  <span>05 45 84 41 35</span>
-                </a>
-                <span className="separator"></span>
                 <a href="tel:+2250142080537" className="contact-link">
                   <span className="link-icon">📞</span>
                   <span>01 42 08 05 37</span>
                 </a>
                 <span className="separator"></span>
+                <a href="tel:+2250574416529" className="contact-link">
+                  <span className="link-icon">📞</span>
+                  <span>05 74 41 65 29</span>
+                </a>
+                <span className="separator"></span>
                 <a href="tel:+2250787944973" className="contact-link">
                   <span className="link-icon">📞</span>
-                  <span>0787944973</span>
+                  <span>07 87 94 49 73</span>
                 </a>
               </div>
               <p className="contact-hours">Disponible 7j/7 de 8h à 20h</p>
