@@ -1,9 +1,9 @@
 /* Photo d'identité par défaut (avatar ou silhouette neutre) : couleurs neutres du design system commun (tokens --an-neutral-*).
    Personnalisable par les variables --idph-* (définies par le conteneur, sinon valeurs ci-dessous). */
 .id-photo-placeholder {
-  --idph-couleur-fond: var(--rco-neutre-50, #f9fafb);
-  --idph-couleur-cadre: var(--rco-neutre-200, #e5e7eb);
-  --idph-couleur-silhouette: var(--rco-neutre-500, #6b7280);
+  --idph-couleur-fond: var(--an-neutral-50);
+  --idph-couleur-cadre: var(--an-neutral-200);
+  --idph-couleur-silhouette: var(--an-neutral-500);
 
   display: block;
   width: 100%;

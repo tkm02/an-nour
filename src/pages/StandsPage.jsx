@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Champ from "../components/RecensementCo/Champ";
 import CoStepper from "../components/RecensementCo/CoStepper";
 import PhotoField from "../components/RecensementCo/PhotoField";
-import { EDITION } from "../edition";
+import { EDITION, useEdition } from "../edition";
+import EntetePublic, { CONFIRMER_SORTIE } from "../components/Commun/EntetePublic";
 import { chargerConfigurationStands, envoyerDemandeStand, envoyerLogoStand } from "../services/stands";
 import { formaterMontant, INTERVALLE_STATUT_MS } from "../services/paiementWave";
 import { usePaiementWave } from "../hooks/usePaiementWave";
@@ -74,6 +75,7 @@ const AIDE_PAIEMENT = "Le paiement se fait en ligne avec Wave à l'envoi de la d
   + "l'organisation ; il vous est remboursé si votre demande n'est pas retenue.";
 
 const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
+  useEdition();
   const [config, setConfig] = useState(CONFIG_INITIALE);
   const [valeurs, setValeurs] = useState(VALEURS_INITIALES);
   const [erreurs, setErreurs] = useState({});
@@ -581,14 +583,11 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
 
   return (
     <div className="rco-page" lang="fr">
-      <header className="rco-entete">
-        <div className="rco-conteneur">
-          <p className="rco-surtitre">
-            Séminaire {EDITION.nom}{donnees.edition?.libelle ? ` — ${donnees.edition.libelle}` : ""}
-          </p>
-          <h1>Fiche de réservation de stand</h1>
-        </div>
-      </header>
+      <EntetePublic
+        titre="Fiche de réservation de stand"
+        confirmer={valeurs !== VALEURS_INITIALES && !resultat ? CONFIRMER_SORTIE : null}
+        surtitre={`Séminaire ${EDITION.nom}${donnees.edition?.libelle ? ` — ${donnees.edition.libelle}` : ""}`}
+      />
       <main className="rco-conteneur rco-principal">
         <div className="rco-carte">{renduContenu()}</div>
       </main>

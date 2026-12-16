@@ -29,4 +29,21 @@ describe('feuilles de style', () => {
       expect(css).toContain(`${selecteur} {`)
     );
   });
+
+  test('aucune couleur hors charte (accueil actuel excepté) : variables de index.css, blanc, voiles bleu nuit, bleu ou blancs', () => {
+    const voiles = ['255,255,255', '0,42,72', '0,69,118'];
+    // Accueil actuel conservé jusqu'à sa refonte : seule partie du site hors charte, à retirer d'ici avec elle
+    const accueil = /[\\/]Landing[\\/]|[\\/]LandingPage\.|[\\/]accueil-actuel\.css$/;
+    const livres = [...fichiers(__dirname, '.css'), ...fichiers(__dirname, '.jsx')].filter((c) => !accueil.test(c));
+    const ecarts = livres.flatMap((chemin) => {
+      let texte = lire(chemin).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      if (path.basename(chemin) === 'index.css') texte = texte.replace(/:root\s*\{[^}]*\}/, '');
+      const hexa = (texte.match(/:[^;{}\n]*#[0-9a-f]{3,8}\b/gi) ?? []).filter((c) => !/#fff(fff)?$/i.test(c));
+      const rgb = (texte.match(/rgba?\([^)]*\)/gi) ?? []).filter(
+        (c) => !voiles.includes(c.replace(/rgba?\(|\s/gi, '').split(',').slice(0, 3).join(','))
+      );
+      return [...hexa, ...rgb].map((c) => `${path.basename(chemin)} ${c}`);
+    });
+    expect(ecarts).toEqual([]);
+  });
 });

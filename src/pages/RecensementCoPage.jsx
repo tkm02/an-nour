@@ -44,7 +44,8 @@ import {
   VALEUR_AUCUNE_COMMISSION,
 } from "../utils/recensementCo/validation";
 import "./RecensementCoPage.css";
-import { EDITION } from "../edition";
+import { EDITION, useEdition } from "../edition";
+import EntetePublic, { CONFIRMER_SORTIE } from "../components/Commun/EntetePublic";
 
 const ETAPES = ["Identité", "Fiche", "Envoi"];
 const TITRES = {
@@ -158,6 +159,7 @@ const ReferenceACopier = ({ reference }) => {
 };
 
 const RecensementCoPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
+  useEdition();
   const [sauvegarde] = useState(() => chargerProgression());
   const [config, setConfig] = useState({ etat: "chargement", donnees: null, erreur: null });
   const [etape, setEtape] = useState(1);
@@ -756,14 +758,11 @@ const RecensementCoPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
 
   return (
     <div className="rco-page" lang="fr">
-      <header className="rco-entete">
-        <div className="rco-conteneur">
-          <p className="rco-surtitre">
-            Séminaire {EDITION.nom}{donnees?.edition?.libelle ? ` — ${donnees.edition.libelle}` : ""}
-          </p>
-          <h1>Recensement des membres du comité d'organisation</h1>
-        </div>
-      </header>
+      <EntetePublic
+        titre="Recensement des membres du comité d'organisation"
+        confirmer={etape > 1 && !confirmation ? CONFIRMER_SORTIE : null}
+        surtitre={`Séminaire ${EDITION.nom}${donnees?.edition?.libelle ? ` — ${donnees.edition.libelle}` : ""}`}
+      />
       <main className="rco-conteneur rco-principal">
         <div className="rco-carte">
           {renduContenu()}

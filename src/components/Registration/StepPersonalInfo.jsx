@@ -3,7 +3,8 @@ import "./StepPersonnalInfo.css";
 import { COMMUNES_CI, cycleDuNiveau, NIVEAUX_ACADEMIQUES } from "../../utils/inscription/referentiels";
 import { PHOTO_VIDE, validerPhoto } from "../../utils/inscription/photo";
 import PhotoInscription from "./PhotoInscription";
-import { validerTelephone } from "../../utils/commun/telephone";
+import { formaterTelephone, normaliserTelephone, validerTelephone } from "../../utils/commun/telephone";
+import Icone from "../Commun/Icone";
 
 // Ordre d'affichage des champs → élément à focaliser en cas d'erreur (P-28) ; plusieurs candidats : le premier présent
 const FOCUS_ERREUR = [
@@ -17,6 +18,9 @@ const FOCUS_ERREUR = [
   ["communeHabitation", "commune"],
   ["communeAutre", "communeAutre"],
 ];
+
+// Libellés affichés des cycles dont la clé est écrite sans accent (clés partagées avec l'API, inchangées)
+const LIBELLES_CYCLES = { Prepa: "Prépa", Ingenieur: "Ingénieur", Bts: "BTS" };
 
 const StepPersonalInfo = ({
   data,
@@ -113,6 +117,11 @@ const StepPersonalInfo = ({
     const nombre = Object.keys(erreurs).length;
     if (nombre === 0) {
       setResumeErreurs("");
+      // Numéros envoyés sur 10 chiffres, quelle que soit la saisie (espaces, +225)
+      onChange({
+        contactParent: normaliserTelephone(data.contactParent),
+        contactSeminariste: normaliserTelephone(data.contactSeminariste) || "",
+      });
       onNext();
       return;
     }
@@ -125,9 +134,9 @@ const StepPersonalInfo = ({
   };
 
   return (
-    <form className="step-form" onSubmit={handleSubmit}>
+    <form className="step-form" onSubmit={handleSubmit} noValidate>
       <div className="form-header">
-        <h2>👤 Informations personnelles</h2>
+        <h2>Informations personnelles</h2>
         <p>Veuillez renseigner vos informations pour continuer</p>
       </div>
       <p className="visually-hidden" role="status">{resumeErreurs}</p>
@@ -144,8 +153,8 @@ const StepPersonalInfo = ({
               type="text"
               value={data.nom}
               onChange={(e) => handleChange("nom", e.target.value)}
-              className={errors.nom ? "error" : ""}
-              placeholder="Votre nom"
+              autoComplete="family-name"
+              maxLength={80}
               {...aria("nom")}
             />
             {errors.nom && <span className="error-message" id="nom-erreur">{errors.nom}</span>}
@@ -160,8 +169,8 @@ const StepPersonalInfo = ({
               type="text"
               value={data.prenom}
               onChange={(e) => handleChange("prenom", e.target.value)}
-              className={errors.prenom ? "error" : ""}
-              placeholder="Votre prénom"
+              autoComplete="given-name"
+              maxLength={80}
               {...aria("prenom")}
             />
             {errors.prenom && (
@@ -171,7 +180,7 @@ const StepPersonalInfo = ({
         </div>
         {/* Réinscription : nom ou prénom de l'inscription retrouvée modifié (zone annoncée par les lecteurs d'écran) */}
         <div role="status">
-          {avertissementIdentite && <p className="input-hint identite-avertissement">⚠️ {avertissementIdentite}</p>}
+          {avertissementIdentite && <p className="identite-avertissement">{avertissementIdentite}</p>}
         </div>
 
         {/* Sexe */}
@@ -180,14 +189,12 @@ const StepPersonalInfo = ({
             Sexe <span className="required">*</span>
           </label>
           <div
-            className="radio-group"
+            className="choix-groupe"
             role="radiogroup"
             aria-labelledby="sexe-titre"
             aria-invalid={errors.sexe ? true : undefined}
           >
-            <label
-              className={`radio-card ${data.sexe === "M" ? "active" : ""}`}
-            >
+            <label className={`choix${data.sexe === "M" ? " choix-actif" : ""}`}>
               <input
                 type="radio"
                 id="sexe-M"
@@ -197,14 +204,9 @@ const StepPersonalInfo = ({
                 checked={data.sexe === "M"}
                 onChange={(e) => handleChange("sexe", e.target.value)}
               />
-              <span className="radio-label">
-                <span className="radio-icon">👳‍♂️</span>
-                <span>Masculin</span>
-              </span>
+              Masculin
             </label>
-            <label
-              className={`radio-card ${data.sexe === "F" ? "active" : ""}`}
-            >
+            <label className={`choix${data.sexe === "F" ? " choix-actif" : ""}`}>
               <input
                 type="radio"
                 id="sexe-F"
@@ -214,10 +216,7 @@ const StepPersonalInfo = ({
                 checked={data.sexe === "F"}
                 onChange={(e) => handleChange("sexe", e.target.value)}
               />
-              <span className="radio-label">
-                <span className="radio-icon">🧕</span>
-                <span>Féminin</span>
-              </span>
+              Féminin
             </label>
           </div>
           {errors.sexe && <span className="error-message" id="sexe-erreur">{errors.sexe}</span>}
@@ -234,8 +233,7 @@ const StepPersonalInfo = ({
               type="number"
               value={data.age}
               onChange={(e) => handleChange("age", e.target.value)}
-              className={errors.age ? "error" : ""}
-              placeholder="Votre âge"
+              inputMode="numeric"
               min="5"
               max="100"
               {...aria("age")}
@@ -253,9 +251,11 @@ const StepPersonalInfo = ({
             type="tel"
             value={data.contactParent}
             onChange={(e) => handleChange("contactParent", e.target.value)}
-            className={errors.contactParent ? "error" : ""}
-            placeholder="Ex: 0707123456"
-            maxLength="10"
+            onBlur={() => data.contactParent && onChange({ contactParent: formaterTelephone(data.contactParent) })}
+            placeholder="07 00 00 00 00"
+            inputMode="tel"
+            autoComplete="tel-national"
+            maxLength={25}
             {...aria("contactParent")}
           />
           {errors.contactParent && (
@@ -273,9 +273,11 @@ const StepPersonalInfo = ({
             type="tel"
             value={data.contactSeminariste}
             onChange={(e) => handleChange("contactSeminariste", e.target.value)}
-            className={errors.contactSeminariste ? "error" : ""}
-            placeholder="Ex: 0707123456"
-            maxLength="10"
+            onBlur={() => data.contactSeminariste && onChange({ contactSeminariste: formaterTelephone(data.contactSeminariste) })}
+            placeholder="07 00 00 00 00"
+            inputMode="tel"
+            autoComplete="off"
+            maxLength={25}
             {...aria("contactSeminariste")}
           />
           {errors.contactSeminariste && (
@@ -305,7 +307,7 @@ const StepPersonalInfo = ({
                   }`}
                   onClick={() => handleCycleChange(cycle)}
                 >
-                  {cycle}
+                  {LIBELLES_CYCLES[cycle] || cycle}
                 </button>
               ))}
             </div>
@@ -320,7 +322,6 @@ const StepPersonalInfo = ({
                   id="niveauAcademique"
                   value={data.niveauAcademique}
                   onChange={(e) => handleNiveauChange(e.target.value)}
-                  className={errors.niveauAcademique ? "error" : ""}
                   {...aria("niveauAcademique")}
                 >
                   <option value="">-- Choisissez --</option>
@@ -348,7 +349,6 @@ const StepPersonalInfo = ({
             id="commune"
             value={data.communeHabitation}
             onChange={(e) => handleChange("communeHabitation", e.target.value)}
-            className={errors.communeHabitation ? "error" : ""}
             {...aria("communeHabitation")}
           >
             <option value="">Sélectionnez votre commune</option>
@@ -374,8 +374,7 @@ const StepPersonalInfo = ({
               type="text"
               value={data.communeAutre || ""}
               onChange={(e) => handleChange("communeAutre", e.target.value)}
-              className={errors.communeAutre ? "error" : ""}
-              placeholder="Entrez le nom de votre commune"
+              maxLength={80}
               {...aria("communeAutre")}
             />
             {errors.communeAutre && (
@@ -398,20 +397,7 @@ const StepPersonalInfo = ({
       <div className="form-actions">
         <button type="submit" className="btn btn-primary">
           Continuer
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
+          <Icone nom="arrow-right" />
         </button>
       </div>
     </form>

@@ -1,5 +1,6 @@
 // Parcours de la fiche de réservation de stand (fiche, puis règlement et envoi) — service simulé, données fictives
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import StandsPage from "./StandsPage";
 import * as service from "../services/stands";
 import { creerSessionWave, lireStatutPaiementWave } from "../services/paiementWave";
@@ -55,7 +56,7 @@ const cliquer = (nom) => fireEvent.click(screen.getByRole("button", { name: nom 
 const choisirLogo = () => fireEvent.change(screen.getByLabelText("Fichier du logo"), { target: { files: [LOGO_CHOISI] } });
 
 const afficher = async () => {
-  render(<StandsPage intervalleMs={20} />);
+  render(<StandsPage intervalleMs={20} />, { wrapper: MemoryRouter });
   await screen.findByRole("button", { name: "Continuer" });
 };
 
@@ -114,7 +115,7 @@ beforeEach(() => {
 
 test("formulaire fermé : message d'information, aucun champ", async () => {
   service.chargerConfigurationStands.mockResolvedValue({ ...CONFIGURATION, ouvert: false });
-  render(<StandsPage />);
+  render(<StandsPage />, { wrapper: MemoryRouter });
   expect(await screen.findByText(/ne sont pas ouvertes/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Continuer" })).not.toBeInTheDocument();
 });

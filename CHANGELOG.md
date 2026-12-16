@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — formulaires à la charte, accueil inchangé (2026-12-16, à déployer après l'API)
+- Inscription, stands, paiement, recensement CO, visiteurs et avis : charte commune, logo, corrections de saisie ; page
+  404 et page d'erreur en français.
+- Santé : description obligatoire si une allergie ou un antécédent est coché.
+- Paramètres de l'édition lus depuis l'API (`services/edition.js`), valeurs du code en repli ; téléphones à jour.
+- Accueil : style actuel conservé (`pages/accueil-actuel.css`, provisoire) ; seule l'écriture des dates change.
+
 ### Ajouté — expiration des inscriptions impayées (2026-12-15, à déployer après l'API)
 - Étape Paiement : date limite affichée après l'enregistrement, si l'API applique la règle des 5 jours.
 - Pages de paiement : message de l'API affiché quand un paiement en retard trouve le dortoir complet.

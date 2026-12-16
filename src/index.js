@@ -6,19 +6,24 @@ import './index.css';
 import FeedbackPage from './pages/FeedbackPage';
 import InscriptionPaiementPage from './pages/InscriptionPaiementPage';
 import LandingPage from './pages/LandingPage';
+import { PageErreur, PageIntrouvable } from './pages/PageIntrouvable';
 import PaiementRetourPage from './pages/PaiementRetourPage';
 import RecensementCoPage from './pages/RecensementCoPage';
 import RegistrationPage from './pages/RegistrationPage';
 import StandPaiementPage from './pages/StandPaiementPage';
 import StandsPage from './pages/StandsPage';
 import VisitorRegistrationPage from './pages/VisitorRegistrationPage';
-// Couche finale des boutons, après toutes les feuilles des pages (ordre de la cascade, P-27)
+import { chargerEdition } from './services/edition';
+// Couche finale des boutons et des champs, après toutes les feuilles des pages (ordre de la cascade, P-27)
 import './boutons.css';
+// Accueil actuel conservé (refonte non livrée) : son style d'origine, limité à .landing-page
+import './pages/accueil-actuel.css';
 
 const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    errorElement: <PageErreur />,
     children: [
       {
         index: true,
@@ -60,10 +65,16 @@ const router = createBrowserRouter([
         // Lien diffusé directement aux membres du CO (aucun lien depuis la page d'accueil)
         path: 'recensement-co',
         element: <RecensementCoPage />
+      },
+      {
+        path: '*',
+        element: <PageIntrouvable />
       }
     ]
   }
 ]);
+
+chargerEdition();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

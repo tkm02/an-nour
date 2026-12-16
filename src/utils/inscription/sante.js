@@ -12,5 +12,11 @@ export const santeRenseignee = (healthInfo = {}) =>
     (valeur) => !SANS_OBJET.has(String(valeur ?? "").trim().toLowerCase())
   );
 
+/** Case « j'ai… » cochée sans description : mêmes messages que l'API (422). */
+export const DESCRIPTION_SANTE_REQUISE = {
+  allergie: "Précisez l'allergie, ou choisissez « RAS ».",
+  antecedentMedical: "Précisez l'antécédent médical, ou choisissez « Néant ».",
+};
+
 export const CONSENTEMENT_SANTE_REQUIS =
   "Votre accord est nécessaire pour enregistrer ces informations de santé (ou choisissez « RAS » / « Néant »).";

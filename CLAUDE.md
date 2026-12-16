@@ -4,7 +4,7 @@ Constitution du dépôt pour l'IA et les contributeurs. Elle reprend les règles
 (`CLAUDE.md` du dossier de travail parent) et les adapte à ce dépôt. Détails : `docs/`, sans duplication ici.
 
 ## 1. Projet
-Site public du **Séminaire Islamique et Managérial An-Nour** : page d'accueil (programme, tarifs, FAQ), **inscription
+Site public du **Séminaire Intercommunal de Formation Islamique et Managériale An-Nour** : page d'accueil (programme, tarifs, FAQ), **inscription
 des séminaristes** en 5 étapes (identité, santé, dortoir, paiement Wave en ligne, confirmation + PDF), inscription des
 visiteurs, dépôt d'avis. Public anonyme, aucune authentification. Consomme l'API FastAPI (`ym-0-bm/An-Nour-Backend`).
 Vue d'ensemble des 4 dépôts et docs transverses : dépôt Backend, `docs/SYSTEME_GLOBAL.md`.
@@ -39,10 +39,11 @@ npm run build                            # build de production (ESLint CRA inclu
 ## 4. Carte du code — « pour X, regarde dans Y »
 | Pour… | Regarde dans… |
 |---|---|
-| Routes (`/`, `/inscription`, `/visiteurs`, `/avis`) | `src/index.js` |
+| Routes (`/`, `/inscription`, `/visiteurs`, `/avis`, `/stands`, 404…) | `src/index.js` |
 | Édition affichée (numéro, thème, dates, lieu) | `src/edition.js` (+ titre de `public/index.html`, `public/manifest.json`) |
 | Page d'accueil | `src/pages/LandingPage.jsx`, `src/components/Landing/` (Hero, Programme, Tarifs, Stands, FAQ) |
-| Parcours d'inscription | `src/pages/RegistrationPage.jsx`, `src/components/Registration/Step*.jsx`, `Stepper.jsx` |
+| Parcours d'inscription | `src/pages/RegistrationPage.jsx`, `src/components/Registration/Step*.jsx`, `src/components/RecensementCo/CoStepper.jsx` |
+| En-tête, icônes, téléphones, confirmation de sortie | `src/components/Commun/` |
 | Paiement Wave (inscription, retour, stand) | `src/components/Registration/StepPayment.jsx`, `src/services/paiementWave.js`, `src/pages/PaiementRetourPage.jsx`, `src/pages/StandPaiementPage.jsx` |
 | PDF de confirmation | `src/components/PDFGenerator.jsx` |
 | Visiteurs, avis | `src/pages/VisitorRegistrationPage.jsx`, `FeedbackPage.jsx`, `src/services/api.js` |

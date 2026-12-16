@@ -4,9 +4,18 @@ import * as service from "../services/inscription";
 import { ErreurApi } from "../utils/commun/erreursApi";
 import { CLE_INSCRIPTION } from "../utils/inscription/stockage";
 
-// Jest (CRA) ne résout pas react-router-dom 7 (P-01) : seul useNavigate est utilisé par ces écrans
+// useBlocker exige un routeur de données : simulé ici, avec l'état renvoyé choisi par chaque test
 const mockNaviguer = jest.fn();
-jest.mock("react-router-dom", () => ({ useNavigate: () => mockNaviguer }));
+const mockBloqueur = { state: "unblocked", reset: jest.fn(), proceed: jest.fn() };
+let mockCondition = null;
+jest.mock("react-router-dom", () => ({
+  useNavigate: () => mockNaviguer,
+  useBlocker: (condition) => {
+    mockCondition = condition;
+    return mockBloqueur;
+  },
+  Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
+}));
 jest.mock("axios", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("../components/PDFGenerator", () => ({ generateRegistrationPDF: jest.fn() }));
 jest.mock("../services/inscription", () => ({
@@ -56,6 +65,7 @@ const allerALaRecherche = async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockBloqueur.state = "unblocked";
   window.sessionStorage.clear();
   window.localStorage.clear();
   service.chargerStatutInscriptions.mockResolvedValue({ open: true, fee: 6000, close_at: "2026-12-02T23:59:59+00:00" });
@@ -213,5 +223,51 @@ describe("RegistrationPage — photo de l'an dernier (2026-11-27)", () => {
     cliquer("Non, c'est ma première inscription");
     expect(await screen.findByRole("button", { name: /choisir une photo/i })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /j'autorise/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("RegistrationPage — navigation entre étapes et sortie (2026-12-15)", () => {
+  const versAccueil = { currentLocation: { pathname: "/inscription" }, nextLocation: { pathname: "/" } };
+
+  it("l'en-tête propose l'accueil à l'étape 1, puis l'étape précédente sans perdre la saisie", async () => {
+    service.rechercherInscription.mockResolvedValue(TROUVE);
+    await allerALaRecherche();
+    cliquer("Rechercher");
+    await screen.findByText("Nous avons retrouvé votre inscription de l'an dernier");
+    expect(screen.getByRole("link", { name: "Accueil" })).toHaveAttribute("href", "/");
+
+    cliquer("Continuer");
+    await screen.findByRole("heading", { name: "Informations de santé" });
+    expect(screen.getByText("Étape 3 sur 5")).toBeInTheDocument();
+    cliquer("Étape précédente"); // Pépinière : retour à l'étape 1
+    expect(screen.getByLabelText(/^Nom/)).toHaveValue("TEST");
+    expect(mockNaviguer).not.toHaveBeenCalled();
+  });
+
+  it("place le focus sur le nouvel écran à chaque étape", async () => {
+    render(<RegistrationPage delaiMinimalMs={0} />);
+    cliquer("Non, c'est ma première inscription");
+    expect(document.activeElement).toContainElement(screen.getByText("Étape 1 sur 5"));
+    await screen.findByText(/Inscriptions ouvertes jusqu'au/);
+  });
+
+  it("ne demande une confirmation de sortie que si une saisie serait perdue", async () => {
+    render(<RegistrationPage delaiMinimalMs={0} />);
+    cliquer("Non, c'est ma première inscription");
+    expect(mockCondition(versAccueil)).toBe(false);
+    saisir(/^Nom/, "Test");
+    expect(mockCondition(versAccueil)).toBe(true);
+    await screen.findByText(/Inscriptions ouvertes jusqu'au/);
+  });
+
+  it("confirmation de sortie : « Rester sur la page » et « Quitter »", async () => {
+    mockBloqueur.state = "blocked";
+    render(<RegistrationPage delaiMinimalMs={0} />);
+    await screen.findByText(/Inscriptions ouvertes jusqu'au/);
+    const bouton = (name) => screen.getByRole("button", { name, hidden: true }); // <dialog> non géré par jsdom
+    fireEvent.click(bouton("Rester sur la page"));
+    expect(mockBloqueur.reset).toHaveBeenCalledTimes(1);
+    fireEvent.click(bouton("Quitter"));
+    expect(mockBloqueur.proceed).toHaveBeenCalledTimes(1);
   });
 });
