@@ -5,7 +5,7 @@
 // Contrat : dépôt Backend, docs/features/PAIEMENT_WAVE.md.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { EDITION } from "../edition";
+import EntetePublic from "../components/Commun/EntetePublic";
 import {
   creerSessionWave,
   formaterMontant,
@@ -174,12 +174,7 @@ const PaiementRetourPage = ({
 
   return (
     <div className="rco-page" lang="fr">
-      <header className="rco-entete">
-        <div className="rco-conteneur">
-          <p className="rco-surtitre">Séminaire {EDITION.nom}</p>
-          <h1>Paiement Wave</h1>
-        </div>
-      </header>
+      <EntetePublic titre="Paiement Wave" />
       <main className="rco-conteneur rco-principal">
         <div className="rco-carte" aria-live="polite">{contenu()}</div>
       </main>

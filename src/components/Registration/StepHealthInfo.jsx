@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { CONSENTEMENT_SANTE_REQUIS, santeRenseignee } from '../../utils/inscription/sante';
+import { CONSENTEMENT_SANTE_REQUIS, DESCRIPTION_SANTE_REQUISE, santeRenseignee } from '../../utils/inscription/sante';
 
+import Icone from '../Commun/Icone';
 import './StepHealthInfo.css';
 
 // Longueur maximale acceptée par l'API pour chaque texte de santé (LongText : 2000 caractères) (P-22)
@@ -10,11 +11,14 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
   const [customAllergie, setCustomAllergie] = useState(data.allergie !== 'RAS');
   const [customAntecedent, setCustomAntecedent] = useState(data.antecedentMedical !== 'Néant');
   const [erreurConsentement, setErreurConsentement] = useState('');
+  // Champs cochés « j'ai… » mais laissés vides : sans description, l'équipe santé ne verrait rien
+  const [erreursDescription, setErreursDescription] = useState({});
   const consentementRequis = santeRenseignee(data);
 
   // Revue de sécurité des lots 3-4 : un retour à « RAS / Néant » décoche le consentement, qui ne réapparaît pas
   // déjà coché pour une autre information de santé
   const modifierSante = (champs) => {
+    setErreursDescription((e) => ({ ...e, ...Object.fromEntries(Object.keys(champs).map((champ) => [champ, ''])) }));
     const retourSansObjet = data.consentementSante && !santeRenseignee({ ...data, ...champs });
     onChange(retourSansObjet ? { ...champs, consentementSante: false } : champs);
   };
@@ -41,6 +45,17 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const manquantes = {};
+    if (customAllergie && !String(data.allergie ?? '').trim()) manquantes.allergie = DESCRIPTION_SANTE_REQUISE.allergie;
+    if (customAntecedent && !String(data.antecedentMedical ?? '').trim()) {
+      manquantes.antecedentMedical = DESCRIPTION_SANTE_REQUISE.antecedentMedical;
+    }
+    setErreursDescription(manquantes);
+    if (Object.keys(manquantes).length > 0) {
+      const zone = document.getElementById(manquantes.allergie ? 'sante-allergies' : 'sante-antecedents');
+      if (zone) zone.focus();
+      return;
+    }
     // TAF lot 4 : l'API refuse une donnée de santé déclarée sans consentement (422)
     if (consentementRequis && !data.consentementSante) {
       setErreurConsentement(CONSENTEMENT_SANTE_REQUIS);
@@ -53,28 +68,32 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
 
   return (
     <div className="step-form">
-      <div className="step-header">
+      <div className="form-header">
         <h2>Informations de santé</h2>
         <p>Ces informations nous permettent de mieux vous accompagner pendant le séminaire</p>
       </div>
 
       <div className="health-info-notice">
-        <span className="notice-icon">🏥</span>
+        <Icone nom="heart-pulse" taille={24} />
         <div className="notice-content">
-          <strong>Confidentialité garantie</strong>
-          <p>Vos informations médicales sont strictement confidentielles et utilisées uniquement en cas d'urgence.</p>
+          <strong>Informations confidentielles</strong>
+          <p>
+            Vos informations médicales sont réservées à la commission Santé et à l'administration du séminaire. Elles
+            servent à la prise en charge du séminariste pendant le séminaire.
+          </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit}>
+      {/* noValidate : messages en français sous chaque champ plutôt que la bulle du navigateur */}
+      <form onSubmit={handleSubmit} noValidate>
         {/* Allergies */}
         <div className="form-group">
           {/* Libellés reliés aux choix et à la zone de texte (P-28) */}
-          <label id="sante-allergies-titre">
+          <label id="sante-allergies-titre" className="form-libelle">
             Allergies <span className="required">*</span>
           </label>
-          <div className="radio-group" role="radiogroup" aria-labelledby="sante-allergies-titre">
-            <label className="radio-label">
+          <div className="choix-groupe" role="radiogroup" aria-labelledby="sante-allergies-titre">
+            <label className={`choix${!customAllergie && data.allergie === 'RAS' ? ' choix-actif' : ''}`}>
               <input
                 type="radio"
                 name="allergie"
@@ -84,7 +103,7 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
               />
               <span>RAS (Rien à signaler)</span>
             </label>
-            <label className="radio-label">
+            <label className={`choix${customAllergie ? ' choix-actif' : ''}`}>
               <input
                 type="radio"
                 name="allergie"
@@ -100,17 +119,23 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
             <div className="custom-input-container">
               <textarea
                 rows="3"
-                value={data.allergie}
+                id="sante-allergies"
+                required
+                aria-invalid={erreursDescription.allergie ? true : undefined}
+                value={data.allergie ?? ''}
                 onChange={(e) => modifierSante({ allergie: e.target.value })}
-                placeholder="Décrivez vos allergies (alimentaires, médicamenteuses, etc.)"
-                className="form-textarea"
                 maxLength={LONGUEUR_MAX_SANTE}
                 aria-label="Décrivez vos allergies"
-                aria-describedby="sante-allergies-aide"
+                aria-describedby={`${erreursDescription.allergie ? 'sante-allergies-erreur ' : ''}sante-allergies-aide`}
               />
               <p className="input-hint" id="sante-allergies-aide">
                 Exemple : Arachides, pénicilline, poussière, etc.
               </p>
+              {erreursDescription.allergie && (
+                <p className="consentement-sante-message" id="sante-allergies-erreur" role="alert">
+                  {erreursDescription.allergie}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -120,8 +145,8 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
           <label id="sante-antecedents-titre">
             Antécédents médicaux <span className="required">*</span>
           </label>
-          <div className="radio-group" role="radiogroup" aria-labelledby="sante-antecedents-titre">
-            <label className="radio-label">
+          <div className="choix-groupe" role="radiogroup" aria-labelledby="sante-antecedents-titre">
+            <label className={`choix${!customAntecedent && data.antecedentMedical === 'Néant' ? ' choix-actif' : ''}`}>
               <input
                 type="radio"
                 name="antecedent"
@@ -131,7 +156,7 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
               />
               <span>Néant (Aucun antécédent)</span>
             </label>
-            <label className="radio-label">
+            <label className={`choix${customAntecedent ? ' choix-actif' : ''}`}>
               <input
                 type="radio"
                 name="antecedent"
@@ -147,17 +172,23 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
             <div className="custom-input-container">
               <textarea
                 rows="3"
-                value={data.antecedentMedical}
+                id="sante-antecedents"
+                required
+                aria-invalid={erreursDescription.antecedentMedical ? true : undefined}
+                value={data.antecedentMedical ?? ''}
                 onChange={(e) => modifierSante({ antecedentMedical: e.target.value })}
-                placeholder="Décrivez vos antécédents médicaux"
-                className="form-textarea"
                 maxLength={LONGUEUR_MAX_SANTE}
                 aria-label="Décrivez vos antécédents médicaux"
-                aria-describedby="sante-antecedents-aide"
+                aria-describedby={`${erreursDescription.antecedentMedical ? 'sante-antecedents-erreur ' : ''}sante-antecedents-aide`}
               />
               <p className="input-hint" id="sante-antecedents-aide">
                 Exemple : Asthme, diabète, hypertension, épilepsie, etc.
               </p>
+              {erreursDescription.antecedentMedical && (
+                <p className="consentement-sante-message" id="sante-antecedents-erreur" role="alert">
+                  {erreursDescription.antecedentMedical}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -202,17 +233,19 @@ const StepHealthInfo = ({ data, onChange, onNext, onPrevious }) => {
 
         <div className="health-note">
           <p>
-            💊 <strong>Important :</strong> N'oubliez pas d'apporter vos médicaments personnels 
+            <strong>Important :</strong> N'oubliez pas d'apporter vos médicaments personnels
             avec les ordonnances si nécessaire.
           </p>
         </div>
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" style={{ marginRight: '10px' }} onClick={onPrevious}>
-            ← Précédent
+          <button type="button" className="btn btn-secondary" onClick={onPrevious}>
+            <Icone nom="arrow-left" />
+            Précédent
           </button>
           <button type="submit" className="btn btn-primary">
-            Suivant →
+            Continuer
+            <Icone nom="arrow-right" />
           </button>
         </div>
       </form>

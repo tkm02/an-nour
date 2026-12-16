@@ -8,7 +8,7 @@
 }
 
 .stand-reference {
-  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
   word-break: break-all;
 }
@@ -27,7 +27,7 @@
   border: 2px dashed var(--rco-bordure);
   border-radius: inherit;
   background: #ffffff;
-  color: var(--rco-neutre-500, #6b7280);
+  color: var(--an-neutral-500);
   font-size: 0.85rem;
   font-weight: 600;
   text-align: center;
@@ -58,7 +58,7 @@
 
 .stand-offre-choisie {
   border-color: var(--rco-accent);
-  background: rgba(15, 118, 110, 0.05);
+  background: var(--rco-accent-pale);
 }
 
 .stand-offre:focus-within {
@@ -172,9 +172,4 @@
 .stand-paiement .rco-actions a.rco-bouton {
   text-decoration: none;
   text-align: center;
-}
-
-.rco-formulaire button[type="submit"]:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }

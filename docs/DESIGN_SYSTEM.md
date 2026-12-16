@@ -1,49 +1,52 @@
 # Design system — An-Nour site public
 
-> Formalisé à partir des styles **réellement utilisés** (2026-11-19). Palette commune proposée pour les 3 interfaces :
-> dépôt Backend, `docs/DESIGN_SYSTEM.md` (tokens `--an-*`). **Aucun style n'a été modifié.**
+> Réécrit le 2026-12-15 (plan de correction UI, lots 2 et 8). Charte commune des applications : dépôt Backend,
+> `docs/DESIGN_SYSTEM.md`. Les anciennes palettes (sarcelle, vert foncé, jaune) et les polices Inter et Playfair
+> Display ont été retirées.
 
-## 1. Variables existantes (`src/index.css`, `:root`)
-Couleurs `--primary-blue #1e3a8a`, `--secondary-blue #3b82f6`, `--light-blue #60a5fa`, `--green-highlight #a3e635`,
-`--yellow-accent #fbbf24`, gris (`--light-gray`, `--medium-gray`, `--dark-gray`, `--text-dark`) ; espacements
-`--spacing-xs…xl` (0,5 → 6 rem) ; ombres `--shadow-sm…xl` ; rayons `--radius-*`.
-→ Ces variables de couleur (palette **bleue**) ne correspondent pas aux couleurs réellement affichées (palette
-**sarcelle/vert**, écrite en dur dans les CSS de composants). Les variables d'espacement, d'ombre et de rayon sont
-une bonne base à conserver.
+## 1. Couleurs (`src/index.css`, seul `:root` du site)
+| Token | Valeur | Usage |
+|---|---|---|
+| `--an-bleu` | `#004576` | titres, boutons principaux, liens, focus |
+| `--an-bleu-fonce` | `#003A63` | survol |
+| `--an-nuit` | `#002A48` | fonds sombres (accueil, pied de page) |
+| `--an-bleu-pale` | `#E6EDF2` | fonds d'information, sélection |
+| `--an-vert` | `#AACD06` | **décor uniquement** (filets, pastilles, fond de bouton avec texte foncé) |
+| `--an-vert-texte` | `#4D5E00` | texte vert sur fond clair |
+| `--an-vert-pale` | `#F5F9E0` | fonds discrets |
 
-Depuis la vague 2 de dette (P-26, 2026-11-29), `src/index.css` définit aussi les tokens communs `--an-*` et les
-alias d'état `--error`, `--success`, `--warning` (→ `--an-error`, `--an-success`, `--an-warning`), jusque-là utilisés
-sans être définis. Contrôle automatique : `src/styles.test.js` (toute variable utilisée sans repli est définie).
+Règles : jamais de texte `#AACD06` sur fond blanc ; jamais de texte blanc sur `#AACD06` ; aucune couleur écrite en dur
+dans une feuille de page ; les états (erreur, succès, avertissement) passent par les tokens `--an-error`,
+`--an-success`, `--an-warning`. Les variables `--rco-*` (formulaires) sont des alias de ces tokens, définies une seule
+fois dans `src/pages/RecensementCoPage.css`. Contrôle automatique : `src/styles.test.js` (variable inconnue ou couleur hors charte = échec).
 
-**Feuilles globales (P-27, 2026-11-29)** : un seul `:root` (`src/index.css`, valeurs effectives conservées) ; boutons
-`.btn*` : socle dans `src/index.css`, couche finale `src/boutons.css` importée en dernier par `src/index.js` (règles
-autrefois dans `Hero.css` et `VisitorRegistrationPage.css`, qui s'appliquaient déjà à toutes les pages). Une feuille de
-page ne redéfinit ni `:root` ni ces classes. Les autres classes génériques en double sont suivies par P-36.
+## 2. Typographie
+Une seule famille : **Plus Jakarta Sans** (titres et texte). Le PDF du reçu l'embarque depuis `public/polices/`
+(licence OFL jointe ; chargement dans `src/utils/recuRessources.js`, repli sur Helvetica si le fichier est indisponible).
 
-## 2. Couleurs écrites en dur
-| Couleur | Occurrences | Où | Token cible proposé |
-|---|---|---|---|
-| `#0F766E` | 46 | 11 fichiers CSS (Landing, Registration, pages) | `--an-teal-700` |
-| `#14B8A6` | 23 | mêmes fichiers (dégradés) | `--an-teal-700` (variante claire décorative) |
-| `#A3E635` | 19 | Hero, Pricing, Program, Landing, Feedback, `index.css` | `--an-green-500` |
-| `#FFD700` | 18 | Hero, Pricing, Program, Landing | décoratif ; `--an-warning` si porteur de sens |
-| `#0A3D2E` | 16 | Landing, FAQ, Visiteurs | `--an-blue-900` (fond sombre) |
-| `#6B7280` | 15 | FAQ, Pricing, Program, Dortoir, Identité, Visiteurs | `--an-neutral-500` |
-| `#991B1B`, `#EF4444` | 8, 5 | Dortoir, Paiement, `index.css`, Visiteurs | `--an-error` |
-| `#10B981`, `#065F46` | 7, 6 | Confirmation, Paiement, `index.css`, Visiteurs | `--an-success` |
-| `#E2E8F0`, `#F0FDF4`, `#F9FAFB` | 7, 5, 4 | divers | `--an-neutral-200` / `--an-neutral-50` |
+## 3. Boutons et champs (`src/boutons.css`, importée en dernier)
+`.btn` + `-primary` (bleu), `-secondary` (contour), `-accent` (vert, texte foncé), `-clair` (sur fond sombre), `-text`.
+Désactivé = gris plein, sans transparence. Hauteur minimale 44 px. Une feuille de page ne redéfinit ni `:root` ni ces
+classes. Un changement de page est un lien (`<Link className="btn …">`), pas un bouton.
 
-## 3. Typographie
-Trois familles chargées depuis Google Fonts : **Plus Jakarta Sans** (texte), **Inter** (`index.css`), **Playfair
-Display** (titres décoratifs) + `monospace`. Cible : une famille de texte + une famille de titres au plus (ADR commun).
+## 4. Composants communs (`src/components/Commun/`)
+| Composant | Rôle |
+|---|---|
+| `EntetePublic` | barre blanche à filet vert avec le logo, titre, retour ; toutes les pages hors accueil |
+| `Icone` | pictogrammes Lucide, tracés intégrés ; remplace les emojis |
+| `Telephones` | les numéros de `src/edition.js`, en liens d'appel |
+| `ConfirmationSortie` | dialogue « Quitter sans terminer ? » |
+| `RecensementCo/CoStepper` | progression « Étape N sur 5 », dense sur téléphone |
 
-**P-10 (vague 3, 2026-11-29)** : variables de couleur inutilisées retirées (`--light-blue`, `--lime-accent`,
-`--primary-dark`, `--secondary-teal`, `--primary-gold`, `--light-gold`). Restent à décider (rendu visible) : la
-correspondance de `--primary-blue` (26 usages, ex. étape Paiement, pied de page) et `--secondary-blue` (15) avec la
-palette commune (`--an-blue-900` ? `--an-teal-700` ?) et la réduction des polices (Inter, Plus Jakarta Sans,
-Playfair Display : décision commune ouverte).
+## 5. Logo et images
+Logo : `src/images/logo-annour.png` (jamais déformé, toujours sur fond blanc). Icônes carrées, image de partage et
+manifeste dans `public/`. Affiche de l'édition : `src/images/An nour.jpg`.
 
-## 4. Mise en conformité proposée (tâches futures)
-1. Redéfinir les variables `:root` sur les tokens communs `--an-*`.
-2. Remplacer les couleurs en dur par les variables, écran par écran (Landing, puis Registration).
-3. Vérifier les contrastes (texte blanc sur `#14B8A6` ≈ 2,5:1 : insuffisant pour du texte).
+**Exception provisoire (2026-12-16)** : la refonte de l'accueil n'est pas livrée. L'accueil garde son ancien style,
+figé dans `src/pages/accueil-actuel.css` et limité à `.landing-page` ; ne pas l'utiliser ailleurs. À supprimer avec la
+refonte : ce fichier et son import, l'exception de `src/styles.test.js`, `jours` et `mois` de `src/edition.js`.
+
+## 6. Contenu de l'édition
+Nom officiel, dates, lieu, durée, tarif affiché et téléphones viennent de `src/edition.js`, mis à jour par
+les « Paramètres de l'édition » de l'API (`src/services/edition.js`). Ne pas les recopier dans un composant ni dans une
+constante de module (elle garderait l'ancienne valeur). Montants en « FCFA ».

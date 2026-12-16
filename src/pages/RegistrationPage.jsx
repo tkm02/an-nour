@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import Stepper from "../components/Registration/Stepper";
+import { useBlocker, useNavigate } from "react-router-dom";
+import ConfirmationSortie from "../components/Commun/ConfirmationSortie";
+import EntetePublic from "../components/Commun/EntetePublic";
+import CoStepper from "../components/RecensementCo/CoStepper";
 import StepPersonnalInfo from "../components/Registration/StepPersonalInfo";
 import StepDormitory from "../components/Registration/StepDormitory";
 import StepHealthInfo from "../components/Registration/StepHealthInfo";
@@ -27,11 +29,14 @@ import {
 import { formaterCloture, inscriptionsCloses } from "../utils/inscription/statut";
 import { migrerAncienneInscription } from "../utils/inscription/stockage";
 import { formulairePhoto, PHOTO_VIDE, photoDepuisFiche } from "../utils/inscription/photo";
+import { useEdition } from "../edition";
 import "./RegistrationPage.css";
-import { EDITION } from "../edition";
 
 // L'API refuse une recherche moins de 3 s après l'émission du jeton du formulaire : marge de sécurité
 const DELAI_MINIMAL_MS = 3500;
+const ETAPES = ["Informations", "Dortoir", "Santé", "Paiement", "Confirmation"];
+const ETAPE_PAIEMENT = 4;
+const ETAPE_CONFIRMATION = 5;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const formulaireInitial = () => ({
@@ -63,6 +68,7 @@ const formulaireInitial = () => ({
 });
 
 const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
+  useEdition(); // redessine les étapes (dates, téléphones) si les paramètres de l'édition changent
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
 
@@ -225,13 +231,35 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
 
   const cloture = statut?.open !== false ? formaterCloture(statut?.close_at) : null;
 
-  const steps = [
-    { number: 1, title: "Informations", icon: "👤" },
-    { number: 2, title: "Dortoir", icon: "🏠" },
-    { number: 3, title: "Santé", icon: "🏥" },
-    { number: 4, title: "Paiement", icon: "💳" },
-    { number: 5, title: "Confirmation", icon: "✓" },
-  ];
+  const inscriptionsFermees = inscriptionsCloses(statut);
+  const formulaireAffiche = phase === "formulaire" && !inscriptionsFermees;
+
+  // Saisie en cours (rien n'est enregistré avant l'étape Paiement) : quitter la page demande une confirmation
+  const saisieEnCours =
+    formulaireAffiche &&
+    currentStep < ETAPE_CONFIRMATION &&
+    (currentStep > 1 || Object.values(formData.personalInfo).some((valeur) => String(valeur ?? "").trim() !== ""));
+  const sortie = useBlocker(
+    ({ currentLocation, nextLocation }) => saisieEnCours && currentLocation.pathname !== nextLocation.pathname
+  );
+  useEffect(() => {
+    if (!saisieEnCours) return undefined;
+    const avertir = (e) => e.preventDefault(); // rechargement ou fermeture de l'onglet : message du navigateur
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, [saisieEnCours]);
+
+  // Nouvel écran : retour en haut du formulaire et focus, pour que la suite soit vue et annoncée
+  const zoneEtape = useRef(null);
+  const premierAffichage = useRef(true);
+  useEffect(() => {
+    if (premierAffichage.current) {
+      premierAffichage.current = false;
+      return;
+    }
+    zoneEtape.current?.focus({ preventScroll: true });
+    zoneEtape.current?.scrollIntoView?.({ block: "start" });
+  }, [currentStep, phase]);
 
   /** Envoi (ou nouvel essai) de la photo choisie avec le jeton reçu à la création ; jamais bloquant. */
   const envoyerPhoto = async (jeton) => {
@@ -284,7 +312,7 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
     }
 
     // Cas normal
-    if (currentStep < steps.length) {
+    if (currentStep < ETAPES.length) {
       setCurrentStep((prev) => prev + 1);
     }
   };
@@ -399,7 +427,7 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
   };
 
   const renderContenu = () => {
-    if (inscriptionsCloses(statut)) {
+    if (inscriptionsFermees) {
       return (
         <div className="rco-formulaire-public reinscription">
           <div className="rco-alerte rco-alerte-info" role="status">
@@ -475,55 +503,49 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
     return renderStepContent();
   };
 
+  // Bouton de l'en-tête : étape précédente quand elle existe, sinon accueil. À l'étape Paiement, l'inscription peut
+  // déjà être enregistrée : seul le bouton « Précédent » de l'étape, masqué dans ce cas, permet de revenir.
+  let retour = null;
+  if (formulaireAffiche && currentStep > 1 && currentStep < ETAPE_PAIEMENT) {
+    retour = { libelle: "Étape précédente", onClick: handlePrevious };
+  } else if (phase === "recherche" && !inscriptionsFermees) {
+    retour = { libelle: "Retour", onClick: () => setPhase("choix") };
+  }
+
   return (
     <div className="registration-page">
-      <header className="reg-header">
-        <div className="reg-container">
-          <button
-            className="btn-back"
-            onClick={() => navigate("/")}
-            aria-label="Retour"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-            <span>Retour</span>
-          </button>
-          <div className="header-title">
-            <h1>Inscription {EDITION.nom}</h1>
-            {phase === "formulaire" && !inscriptionsCloses(statut) && (
-              <p className="step-indicator">
-                Étape {currentStep} sur {steps.length}
-              </p>
-            )}
-            {cloture && (
-              <p className="rco-formulaire-public reinscription-cloture">Inscriptions ouvertes jusqu'au {cloture}</p>
-            )}
-          </div>
-        </div>
-      </header>
-      <main className="reg-main">
-        {phase === "formulaire" && !inscriptionsCloses(statut) && (
-          <div className="stepper-container">
-            <Stepper steps={steps} currentStep={currentStep} />
-          </div>
+      <EntetePublic titre="Inscription" retour={retour}>
+        {cloture && (
+          <p className="inscription-cloture">Inscriptions ouvertes jusqu'au {cloture}</p>
         )}
-
-        <div className="form-wrapper">
+      </EntetePublic>
+      <main className="reg-main">
+        <div ref={zoneEtape} tabIndex={-1} className="reg-zone">
+          {formulaireAffiche && (
+            <div className="rco-formulaire-public reg-etapes">
+              <p className="reg-etape-courante">
+                Étape {currentStep} sur {ETAPES.length}
+                <span className="reg-etape-nom"> : {ETAPES[currentStep - 1]}</span>
+              </p>
+              <CoStepper etapes={ETAPES} etapeCourante={currentStep} />
+            </div>
+          )}
           <div className="form-card">{renderContenu()}</div>
         </div>
       </main>
+      {sortie.state === "blocked" && (
+        <ConfirmationSortie
+          titre="Quitter l'inscription ?"
+          message={
+            currentStep === ETAPE_PAIEMENT
+              ? "Si vous avez déjà lancé le paiement, gardez cette page ouverte : votre inscription est peut-être " +
+                "enregistrée, ne recommencez pas le formulaire."
+              : "Les informations que vous avez saisies ne sont pas encore enregistrées et seront perdues."
+          }
+          onRester={() => sortie.reset()}
+          onQuitter={() => sortie.proceed()}
+        />
+      )}
     </div>
   );
 };

@@ -91,3 +91,21 @@ test('informations de l’édition reprises de src/edition.js (P-29)', async () 
   expect(doc.textes.join(' ')).toMatch(/Du mercredi 23 au mardi 29/);
   expect(doc.textes).toContain('Bingerville');
 });
+
+describe('police de la charte', () => {
+  afterEach(() => { delete global.fetch; });
+
+  test('polices chargées : accents conservés, dont ceux du nom', async () => {
+    global.fetch = () => Promise.resolve({ ok: true, headers: { get: () => 'font/ttf' }, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+    const { doc } = await generer({ ...DONNEES, personalInfo: { ...DONNEES.personalInfo, nom: 'Traoré', prenom: 'Aïcha' } });
+    expect(doc.textes).toEqual(expect.arrayContaining(["REÇU D'INSCRIPTION", 'TRAORÉ', 'Aïcha']));
+    expect(doc.textes.join(' ')).not.toMatch(/Authenticité/);
+  });
+
+  test('page HTML servie à la place d’une police : repli sans accents, reçu généré', async () => {
+    global.fetch = () => Promise.resolve({ ok: true, headers: { get: () => 'text/html' } });
+    const { doc } = await generer(DONNEES);
+    expect(doc.textes).toContain("RECU D'INSCRIPTION");
+    expect(doc.save).toHaveBeenCalled();
+  });
+});

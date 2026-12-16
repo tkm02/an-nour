@@ -5,6 +5,8 @@
 // grisé tant que l'API n'a pas répondu « paye ». Le montant est fixé par l'API (REGISTRATION_FEE). Contrat : dépôt
 // Backend, docs/features/PAIEMENT_WAVE.md.
 import React, { useRef, useState } from "react";
+import logoWave from "../../images/wave.png";
+import Icone from "../Commun/Icone";
 import "./StepPayment.css";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 import { envoyerInscription as envoyerInscriptionApi } from "../../services/api";
@@ -131,7 +133,7 @@ const StepPayment = ({
   return (
     <div className="step-form">
       <div className="form-header">
-        <h2>💳 Paiement</h2>
+        <h2>Paiement</h2>
         <p>Finalisez votre inscription en payant en ligne avec Wave</p>
       </div>
 
@@ -168,7 +170,7 @@ const StepPayment = ({
         {(etape === "pret" || etape === "creation") && (
           <div className="payment-stage">
             <div className="payment-method-card">
-              <div className="method-icon">📱</div>
+              <img src={logoWave} alt="" width="48" height="48" />
               <div className="method-details">
                 <h4>Paiement Wave</h4>
                 <p>Paiement mobile money sécurisé, confirmé automatiquement</p>
@@ -177,14 +179,13 @@ const StepPayment = ({
 
             <div className="info-card">
               <div className="info-header">
-                <span className="info-icon">💡</span>
                 <strong>Comment procéder ?</strong>
               </div>
               <ol className="info-steps">
                 <li>Cliquez sur « Payer avec Wave » : la page de paiement Wave s'ouvre dans un nouvel onglet.</li>
                 <li>Validez le paiement dans Wave (application ou code QR).</li>
                 <li>
-                  Revenez sur cette page : le bouton « Terminer l'inscription » s'active <strong>automatiquement</strong>
+                  Revenez sur cette page : le bouton « Terminer l'inscription » s'active <strong>automatiquement</strong>{" "}
                   dès que Wave a confirmé votre paiement.
                 </li>
               </ol>
@@ -203,7 +204,6 @@ const StepPayment = ({
                 </>
               ) : (
                 <>
-                  <span aria-hidden="true">💳</span>
                   Payer {montantAffiche ? formaterMontant(montantAffiche) : ""} avec Wave
                 </>
               )}
@@ -237,7 +237,7 @@ const StepPayment = ({
 
             {paiement.messageStatut && (
               <div className="alert alert-warning" role="status">
-                <span aria-hidden="true">⚠️</span>
+                <Icone nom="circle-alert" />
                 <span>{paiement.messageStatut}</span>
               </div>
             )}
@@ -270,7 +270,7 @@ const StepPayment = ({
         {etape === "paye" && (
           <div className="payment-stage wave-attente" aria-live="polite">
             <div className="alert alert-success" role="status">
-              <span aria-hidden="true">✓</span>
+              <Icone nom="circle-check" />
               <span>
                 Paiement confirmé par Wave ({formaterMontant(paiement.montantPaye)})
                 {matricule ? ` — matricule ${matricule}` : ""}. Terminez votre inscription.
@@ -281,7 +281,7 @@ const StepPayment = ({
 
         {paiement.erreur && (
           <div className="alert alert-error" role="alert">
-            <span aria-hidden="true">⚠️</span>
+            <Icone nom="circle-alert" />
             <span>{paiement.erreur}</span>
           </div>
         )}
@@ -290,9 +290,7 @@ const StepPayment = ({
       <div className="form-actions wave-form-actions">
         {etape === "pret" && !paiement.objetCree && (
           <button type="button" className="btn btn-secondary" onClick={onPrevious}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
+            <Icone nom="arrow-left" />
             Précédent
           </button>
         )}

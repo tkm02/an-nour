@@ -1,7 +1,7 @@
 // Reçu d'inscription v2 (lot 7, maquette docs/taf/maquettes/07_recu_et_pwa.html du dossier parent) : A4 portrait,
 // charte commune (bleu #004576, sarcelle #2A665C, vert anis #AACD06), QR code généré dans le navigateur (aucun
 // service extérieur) et contenant seulement le matricule. Aucune donnée de santé (document qui circule).
-// Règles pures : src/utils/recu.js.
+// Police de la charte et photo recadrée : src/utils/recuRessources.js. Règles pures : src/utils/recu.js.
 import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
 // Version réduite du logo (480 px) réservée au PDF : l'original (2517 px) produisait une fiche d'environ 15 Mo
@@ -10,6 +10,7 @@ import { EDITION, sansAccents } from '../edition';
 import {
   A_APPORTER, ETAPES_RECU, OPTIONS_QR, champsParticipant, emissionRecu, nomFichierRecu, paiementRecu,
 } from '../utils/recu';
+import { ajouterPolices, lignesDe, recadrerPhoto } from '../utils/recuRessources';
 
 const BLEU = [0, 69, 118];
 const SARCELLE = [42, 102, 92];
@@ -24,24 +25,35 @@ const TONS = {
   refus: { fond: [253, 236, 234], texte: [142, 27, 27] },
 };
 
-// Polices standard de jsPDF : texte sans diacritiques (P-29)
-const t = (texte) => sansAccents(String(texte ?? ''));
-
 const PDFGenerator = {
   /**
    * @param data inscription (personalInfo, dormitoryInfo, matricule, paymentInfo, paymentStatus)
    * @param options { photo } : data URL de la photo d'identité envoyée (facultatif)
    */
   generateRegistrationPDF: async (data, { photo = null } = {}) => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const W = doc.internal.pageSize.width;
     const H = doc.internal.pageSize.height;
     const M = 16;
     const couleur = (c) => doc.setTextColor(c[0], c[1], c[2]);
     const remplir = (c) => doc.setFillColor(c[0], c[1], c[2]);
-    const gras = () => doc.setFont('helvetica', 'bold');
-    const normal = () => doc.setFont('helvetica', 'normal');
-    const premiere = (texte, largeur) => doc.splitTextToSize(t(texte), largeur)[0] ?? '';
+    const [jakarta, portrait] = await Promise.all([ajouterPolices(doc), photo ? recadrerPhoto(photo) : null]);
+    const famille = jakarta ? 'Jakarta' : 'helvetica';
+    const gras = () => doc.setFont(famille, 'bold');
+    const tresGras = () => doc.setFont(famille, jakarta ? 'extrabold' : 'bold');
+    const normal = () => doc.setFont(famille, 'normal');
+    // Repli Helvetica : texte sans diacritiques (encodage limité de jsPDF)
+    const t = (texte) => (jakarta ? String(texte ?? '') : sansAccents(String(texte ?? '')));
+    /** Texte sur `max` lignes : police réduite de `taille` à `mini` pt tant qu'il ne tient pas, puis « … ». */
+    const ajuste = (texte, largeur, max, taille, mini) => {
+      let corps = taille;
+      doc.setFontSize(corps);
+      while (corps > mini && doc.splitTextToSize(t(texte), largeur).length > max) {
+        corps -= 0.5;
+        doc.setFontSize(corps);
+      }
+      return { lignes: lignesDe(doc, t(texte), largeur, max), corps };
+    };
 
     const personnel = data?.personalInfo || {};
     const matricule = data?.matricule || data?.dormitoryInfo?.matricule || '';
@@ -71,7 +83,7 @@ const PDFGenerator = {
     doc.setFillColor(255, 255, 255);
     doc.circle(M + 13, 21, 13, 'F');
     try {
-      doc.addImage(logoAnnour, 'PNG', M + 3, 15.2, 20, 11.65);
+      doc.addImage(logoAnnour, 'PNG', M + 2, 14.6, 22, 12.82, 'logo-annour', 'FAST');
     } catch {
       // logo indisponible : en-tête sans logo
     }
@@ -79,19 +91,18 @@ const PDFGenerator = {
     const xTitre = M + 32;
     doc.setTextColor(255, 255, 255);
     gras();
-    doc.setFontSize(7.5);
-    doc.text('SEMINAIRE ISLAMIQUE ET MANAGERIAL', xTitre, 15);
+    doc.text(ajuste(EDITION.nomOfficiel.toUpperCase(), 100, 1, 7.5, 5.5).lignes, xTitre, 15);
+    tresGras();
     doc.setFontSize(22);
     doc.text('AN-NOUR', xTitre, 25);
     couleur(ANIS);
     doc.text(EDITION.numero, xTitre + doc.getTextWidth('AN-NOUR '), 25);
     doc.setTextColor(255, 255, 255);
     normal();
-    doc.setFontSize(8);
-    doc.text(premiere(`« ${EDITION.theme} »`, 92), xTitre, 32);
+    doc.text(ajuste(`« ${EDITION.theme} »`, 92, 2, 8, 6.5).lignes, xTitre, 31, { lineHeightFactor: 1.3 });
     gras();
     doc.setFontSize(11);
-    doc.text("RECU D'INSCRIPTION", W - M, 18, { align: 'right' });
+    doc.text(t("REÇU D'INSCRIPTION"), W - M, 18, { align: 'right' });
     normal();
     doc.setFontSize(7.5);
     doc.text(t(emissionRecu()), W - M, 23.5, { align: 'right' });
@@ -109,31 +120,36 @@ const PDFGenerator = {
     doc.setTextColor(255, 255, 255);
     gras();
     doc.setFontSize(6.5);
-    doc.text("SCANNEZ-MOI A L'ACCUEIL", M + (qrTaille + 6) / 2, y + qrTaille + 6.9, { align: 'center' });
+    doc.text(t("SCANNEZ-MOI À L'ACCUEIL"), M + (qrTaille + 6) / 2, y + qrTaille + 6.9, { align: 'center' });
 
     const xId = M + qrTaille + 14;
     const largeurId = W - M - 34 - xId;
     couleur(GRIS);
     doc.setFontSize(7.5);
     doc.text('MATRICULE', xId, y + 8);
-    doc.setFont('courier', 'bold');
+    tresGras();
     doc.setFontSize(17);
     couleur(BLEU);
     doc.text(matricule || 'N/A', xId, y + 16);
-    normal();
-    doc.setFontSize(14);
     couleur(ENCRE);
-    doc.text(premiere((personnel.prenom || '').trim(), largeurId), xId, y + 26);
+    // Prénom puis nom : réduits, puis sur deux lignes s'ils sont longs
+    let yNom = y + 23;
+    [[personnel.prenom, normal], [(personnel.nom || '').toUpperCase(), gras]].forEach(([texte, style]) => {
+      style();
+      const propre = (texte || '').trim();
+      const ligne = ajuste(propre, largeurId, 1, 14, 11);
+      const bloc = ligne.lignes[0]?.endsWith('…') ? ajuste(propre, largeurId, 2, 9.5, 7.5) : ligne;
+      doc.text(bloc.lignes, xId, yNom, { lineHeightFactor: 1.15 });
+      yNom += bloc.lignes.length > 1 ? bloc.corps * 0.353 * 2.4 : 6.5;
+    });
     gras();
-    doc.text(premiere((personnel.nom || '').trim().toUpperCase(), largeurId), xId, y + 32.5);
 
     const paiement = paiementRecu(data?.paymentStatus, Boolean(data?.paymentInfo?.transactionId));
     const ton = TONS[paiement.ton];
     remplir(ton.fond);
     doc.roundedRect(xId, y + 38, largeurId, 7, 3.5, 3.5, 'F');
     couleur(ton.texte);
-    doc.setFontSize(8);
-    doc.text(premiere(paiement.libelle, largeurId - 8), xId + 4, y + 42.6);
+    doc.text(ajuste(paiement.libelle, largeurId - 8, 1, 8, 6).lignes, xId + 4, y + 42.6);
 
     const xPhoto = W - M - 30;
     doc.setDrawColor(209, 213, 219);
@@ -141,9 +157,9 @@ const PDFGenerator = {
     remplir(FOND);
     doc.roundedRect(xPhoto, y, 30, 38, 2.5, 2.5, 'FD');
     let photoOk = false;
-    if (photo) {
+    if (portrait) {
       try {
-        doc.addImage(photo, 'JPEG', xPhoto + 0.8, y + 0.8, 28.4, 36.4);
+        doc.addImage(portrait, 'JPEG', xPhoto + 0.8, y + 0.8, 28.4, 36.4);
         photoOk = true;
       } catch {
         photoOk = false;
@@ -154,12 +170,12 @@ const PDFGenerator = {
       doc.setFontSize(7);
       couleur(GRIS);
       doc.text('Photo', xPhoto + 15, y + 18, { align: 'center' });
-      doc.text("d'identite", xPhoto + 15, y + 22, { align: 'center' });
+      doc.text(t("d'identité"), xPhoto + 15, y + 22, { align: 'center' });
     }
 
     // ===== SECTIONS =====
     const titreSection = (texte, yTitre) => {
-      gras();
+      tresGras();
       doc.setFontSize(9.5);
       couleur(BLEU);
       doc.text(t(texte.toUpperCase()), M, yTitre);
@@ -179,9 +195,10 @@ const PDFGenerator = {
       couleur(GRIS);
       doc.text(t(c.libelle), x, yc);
       gras();
-      doc.setFontSize(10);
       couleur(ENCRE);
-      doc.text(premiere(c.valeur, colonne - 2), x, yc + 5);
+      const { lignes } = ajuste(c.valeur, colonne - 2, 1, 10, 7.5);
+      const serre = lignes[0]?.endsWith('…') ? ajuste(c.valeur, colonne - 2, 2, 7.5, 6.5).lignes : lignes;
+      doc.text(serre, x, serre.length > 1 ? yc + 3.4 : yc + 5, { lineHeightFactor: 1.15 });
       doc.setDrawColor(229, 231, 235);
       doc.setLineWidth(0.2);
       doc.line(x, yc + 7.5, x + colonne, yc + 7.5);
@@ -192,7 +209,7 @@ const PDFGenerator = {
     const cartes = [
       { titre: 'DATES', texte: EDITION.periodeLongue },
       { titre: 'LIEU', texte: EDITION.lieu },
-      { titre: 'ARRIVEE', texte: EDITION.arrivee },
+      { titre: 'ARRIVÉE', texte: EDITION.arrivee },
     ];
     const lCarte = (W - 2 * M - 8) / 3;
     cartes.forEach((c, i) => {
@@ -204,17 +221,16 @@ const PDFGenerator = {
       gras();
       doc.setFontSize(6.5);
       couleur(GRIS);
-      doc.text(c.titre, x + 4.5, ys + 10.5);
-      doc.setFontSize(8.5);
+      doc.text(t(c.titre), x + 4.5, ys + 10.5);
       couleur(ENCRE);
-      doc.text(doc.splitTextToSize(t(c.texte), lCarte - 7).slice(0, 2), x + 4.5, ys + 15.5);
+      doc.text(ajuste(c.texte, lCarte - 7, 2, 8.5, 6.5).lignes, x + 4.5, ys + 15.5);
     });
     gras();
     doc.setFontSize(8.5);
     couleur(ENCRE);
-    doc.text('A apporter :', M, ys + 31);
+    doc.text(t('À apporter :'), M, ys + 31);
     normal();
-    doc.text(premiere(A_APPORTER, W - 2 * M - 22), M + 21, ys + 31);
+    doc.text(ajuste(A_APPORTER, W - 2 * M - 22, 1, 8.5, 7).lignes, M + 21, ys + 31);
 
     ys += 42;
     titreSection('Comment utiliser ce reçu', ys);
@@ -243,11 +259,15 @@ const PDFGenerator = {
     gras();
     doc.setFontSize(7.5);
     couleur(ENCRE);
-    doc.text(t(`Séminaire ${EDITION.nom} · AEEMCI · annour.ci`), M, yPied + 5);
+    doc.text(t(`Séminaire ${EDITION.nom} · AEEMCI · ${EDITION.site}`), M, yPied + 5);
     normal();
     doc.setFontSize(7);
     couleur(GRIS);
-    doc.text(t('Ce reçu ne contient aucune donnée de santé. Authenticité vérifiable par le QR code.'), M, yPied + 9.5);
+    doc.text(t('Ce reçu ne contient aucune donnée de santé. QR code : matricule du séminariste.'), M, yPied + 9.5);
+    doc.text('Contacts', W - M, yPied + 5, { align: 'right' });
+    gras();
+    couleur(ENCRE);
+    doc.text(EDITION.telephones.join(' / '), W - M, yPied + 9.5, { align: 'right' });
 
     doc.save(nomFichierRecu(matricule));
   },

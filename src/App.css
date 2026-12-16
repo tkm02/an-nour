@@ -1,26 +1,3 @@
 .app {
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-main {
-  flex: 1;
-}
-
-/* Loading State */
-.loading-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 400px;
-}
-
-.loading-spinner {
-  text-align: center;
-}
-
-.loading-spinner p {
-  margin-top: 1rem;
-  color: var(--dark-gray);
 }

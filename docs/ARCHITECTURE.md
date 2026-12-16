@@ -4,16 +4,16 @@
 
 ## 1. Arborescence
 ```
-public/index.html            # gabarit CRA (titre « AN-NOUR2025 », lang="en")
+public/index.html            # gabarit (titre de l'édition, lang="fr", image de partage)
 src/
-├── index.js                 # createBrowserRouter : / · /inscription · /visiteurs · /avis (enfants de App)
+├── index.js                 # createBrowserRouter : routes enfants de App, page 404 (`*`) et page d'erreur (errorElement)
 ├── App.js                   # mise en page : <Outlet />
-├── pages/                   # LandingPage, RegistrationPage, VisitorRegistrationPage, FeedbackPage (+ CSS)
+├── pages/                   # une page par route (+ CSS), PageIntrouvable
 ├── components/
-│   ├── Landing/             # Hero, ProgramSection, PricingSection, FAQ
-│   ├── Registration/        # Stepper + StepPersonalInfo, StepHealthInfo, StepDormitory, StepPayment, StepConfirmation
-│   ├── PDFGenerator.jsx     # PDF de confirmation (jspdf)
-│   └── ReviewSummary.jsx
+│   ├── Commun/              # EntetePublic, Icone, Telephones, ConfirmationSortie (voir DESIGN_SYSTEM §4)
+│   ├── Landing/             # Hero, ProgramSection, PricingSection, StandsSection, FAQ
+│   ├── Registration/        # StepPersonalInfo, StepHealthInfo, StepDormitory, StepPayment, StepConfirmation
+│   └── PDFGenerator.jsx     # PDF de confirmation (jspdf)
 ├── services/api.js          # createVisitor, createFeedback (+ fonctions inutilisées getRegistrations, update…)
 └── images/                  # logos
 ```
@@ -30,6 +30,9 @@ Wave → /paiement/retour?j=… (PaiementRetourPage : lecture du statut, relance
 StepConfirmation : lecture du localStorage → PDF (jspdf) → effacement du localStorage
 ```
 Visiteurs : `POST /api/v1/visiteurs` ; avis : `POST /api/v1/feedback` (routes publiques limitées en débit par l'API).
+
+Édition : au chargement, `src/services/edition.js` applique les dernières valeurs connues (`localStorage`) puis
+`GET /api/v1/editions/affichage` ; `useEdition` (`src/edition.js`) redessine les pages. API injoignable : valeurs du code.
 
 ## 3. Configuration
 `REACT_APP_API_URL` = URL de base **sans** `/api/v1` (les composants ajoutent `/api/v1/...`), lue **uniquement** par

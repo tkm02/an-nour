@@ -1,277 +1,157 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+/* src/index.css — variables, base et éléments communs à toutes les pages du site.
+   Couche finale des boutons et des champs de formulaire : src/boutons.css (importée en dernier par src/index.js). */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-/* Palette commune An-Nour (tokens --an-*, dépôt Backend docs/DESIGN_SYSTEM.md) */
---an-green-500: #a6c33c;
---an-blue-900: #143264;
---an-teal-700: #0f766e;
---an-success: #15803d;
---an-warning: #b45309;
---an-error: #b91c1c;
---an-neutral-0: #ffffff;
---an-neutral-50: #f9fafb;
---an-neutral-200: #e5e7eb;
---an-neutral-500: #6b7280;
---an-neutral-800: #333333;
+  /* ===== Charte An-Nour (docs/DESIGN_SYSTEM.md) ===== */
+  --an-bleu: #004576; /* texte, boutons, liens : 9,9:1 sur blanc */
+  --an-bleu-fonce: #003a63; /* survol */
+  --an-nuit: #002a48; /* grands aplats sombres */
+  --an-bleu-pale: #e6edf2; /* fond d'élément choisi ou d'icône */
+  --an-vert: #aacd06; /* décor uniquement : jamais de texte vert sur fond clair, jamais de texte blanc dessus */
+  --an-vert-survol: #bada2c; /* survol du bouton vert */
+  --an-vert-texte: #4d5e00; /* texte sur fond clair : 7,2:1 */
+  --an-vert-pale: #f5f9e0;
 
-/* États (utilisés par les étapes Identité et Paiement ; jusqu'ici non définis, P-26) */
---error: var(--an-error);
---success: var(--an-success);
---warning: var(--an-warning);
+  --an-neutral-0: #ffffff;
+  --an-neutral-50: #f7f9fb; /* fond de page */
+  --an-neutral-200: #dfe5ea; /* séparateurs décoratifs */
+  --an-neutral-300: #e5e7eb; /* bouton désactivé */
+  --an-neutral-500: #6b7280; /* contour des champs (≥ 3:1) */
+  --an-neutral-600: #4b5563; /* texte secondaire : 7,6:1 */
+  --an-neutral-700: #374151;
+  --an-neutral-800: #1f2937; /* texte principal */
 
-/* Couleurs principales de l'affiche An-Nour */
---primary-blue: #1e3a8a;
---secondary-blue: #3b82f6;
---green-highlight: #a3e635;
---yellow-accent: #fbbf24;
---white: #ffffff;
---light-gray: #f3f4f6;
---medium-gray: #e5e7eb;
---dark-gray: #1f2937;
-/* Valeur effective jusqu'ici : redéfinie par VisitorRegistrationPage.css (P-27) */
---text-dark: #1f2937;
+  --an-success: #15803d;
+  --an-success-pale: #f0fdf4;
+  --an-warning: #92400e;
+  --an-warning-pale: #fffbeb;
+  --an-error: #b91c1c;
+  --an-error-pale: #fef2f2;
 
-/* Espacements */
---spacing-xs: 0.5rem;
---spacing-sm: 1rem;
---spacing-md: 2rem;
---spacing-lg: 4rem;
---spacing-xl: 6rem;
+  /* Noms courts utilisés par les étapes de l'inscription */
+  --error: var(--an-error);
+  --success: var(--an-success);
+  --warning: var(--an-warning);
+  --primary: var(--an-bleu);
+  --bg-main: var(--an-neutral-50);
+  --bg-card: var(--an-neutral-0);
+  --text-primary: var(--an-neutral-800);
+  --text-secondary: var(--an-neutral-600);
+  --border: var(--an-neutral-200);
 
-/* Ombres */
-/* Valeurs effectives jusqu'ici : redéfinies par RegistrationPage.css (sm, md) et VisitorRegistrationPage.css (lg) (P-27) */
---shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
---shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
---shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
---shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
-
-/* Border radius */
---radius-sm: 0.5rem;
---radius-md: 1rem;
---radius-lg: 1.5rem;
---radius-xl: 1rem; /* valeur effective jusqu'ici (VisitorRegistrationPage.css, P-27) */
-
-/* Transitions (valeur effective jusqu'ici : RegistrationPage.css, P-27) */
---transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-/* Variables jusqu'ici déclarées dans le :root des pages (P-27) : un seul :root pour tout le site */
-/* Page Avis */
---primary-green: #0f766e;
---secondary-green: #14b8a6;
-/* Parcours d'inscription */
---primary: #0f766e;
---primary-light: #14b8a6;
---bg-main: #f8fafc;
---bg-card: #ffffff;
---text-primary: #0f172a;
---text-secondary: #64748b;
---border: #e2e8f0;
---radius: 12px;
-/* Page Visiteurs */
---primary-teal: #0f766e;
---dark-green: #0a3d2e;
---text-light: #6b7280;
---error-red: #ef4444;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 1px 2px rgba(0, 42, 72, 0.06);
+  --shadow-md: 0 4px 16px rgba(0, 42, 72, 0.08);
+  --transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+  --an-police: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 * {
-margin: 0;
-padding: 0;
-box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 body {
-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-color: var(--text-dark);
-line-height: 1.6;
-overflow-x: hidden;
-background: var(--white);
--webkit-font-smoothing: antialiased;
--moz-osx-font-smoothing: grayscale;
+  font-family: var(--an-police);
+  color: var(--an-neutral-800);
+  line-height: 1.6;
+  background: var(--an-neutral-0);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Container */
+/* Les contrôles n'héritent pas de la police de la page par défaut */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+img {
+  max-width: 100%;
+}
+
+.icone {
+  flex-shrink: 0;
+}
+
 .container {
-max-width: 1200px;
-margin: 0 auto;
-padding: 0 var(--spacing-md);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem;
 }
 
-/* Buttons */
-.btn {
-padding: 1rem 2rem;
-border: none;
-border-radius: var(--radius-sm);
-font-size: 1rem;
-font-weight: 600;
-cursor: pointer;
-transition: var(--transition);
-text-decoration: none;
-display: inline-flex;
-align-items: center;
-justify-content: center;
-gap: 0.5rem;
-text-align: center;
-font-family: inherit;
+@media (max-width: 768px) {
+  .container {
+    padding: 0 1rem;
+  }
 }
 
-.btn-primary {
-background: linear-gradient(135deg, var(--primary-blue), var(--secondary-blue));
-color: var(--white);
-box-shadow: var(--shadow-md);
-}
-
-.btn-primary:hover {
-transform: translateY(-2px);
-box-shadow: var(--shadow-lg);
-}
-
-.btn-secondary {
-background: var(--white);
-color: var(--primary-blue);
-border: 2px solid var(--primary-blue);
-}
-
-.btn-secondary:hover {
-background: var(--primary-blue);
-color: var(--white);
-}
-
-.btn-outline {
-background: transparent;
-color: var(--primary-blue);
-border: 2px solid var(--primary-blue);
-}
-
-.btn-outline:hover {
-background: var(--primary-blue);
-color: var(--white);
-}
-
-.btn-large {
-padding: 1.25rem 2.5rem;
-font-size: 1.125rem;
-}
-
-.btn:disabled {
-opacity: 0.6;
-cursor: not-allowed;
-transform: none !important;
-}
-
-/* Section Headers */
-.section-header {
-text-align: center;
-margin-bottom: var(--spacing-lg);
-}
-
-.section-badge {
-display: inline-block;
-padding: 0.5rem 1.5rem;
-background: linear-gradient(135deg, var(--green-highlight), var(--yellow-accent));
-color: var(--dark-gray);
-border-radius: 2rem;
-font-size: 0.875rem;
-font-weight: 600;
-margin-bottom: var(--spacing-sm);
-text-transform: uppercase;
-letter-spacing: 0.05em;
-}
-
-.section-title {
-font-size: 2.5rem;
-font-weight: 800;
-color: var(--primary-blue);
-margin-bottom: var(--spacing-sm);
-line-height: 1.2;
-}
-
-.section-description {
-font-size: 1.125rem;
-color: var(--dark-gray);
-max-width: 600px;
-margin: 0 auto;
-opacity: 0.8;
-}
-
-/* Alerts */
+/* ===== Alertes ===== */
 .alert {
-padding: 1rem 1.5rem;
-border-radius: var(--radius-md);
-margin-bottom: 1rem;
-display: flex;
-align-items: center;
-gap: 0.75rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.alert .icone {
+  margin-top: 0.125rem;
 }
 
 .alert-error {
-background: #fee2e2;
-border: 1px solid #ef4444;
-color: #991b1b;
+  background: var(--an-error-pale);
+  border-color: var(--an-error);
+  color: var(--an-error);
 }
 
 .alert-success {
-background: #d1fae5;
-border: 1px solid #10b981;
-color: #065f46;
+  background: var(--an-success-pale);
+  border-color: var(--an-success);
+  color: var(--an-success);
 }
 
 .alert-info {
-background: #dbeafe;
-border: 1px solid #3b82f6;
-color: #1e3a8a;
+  background: var(--an-neutral-50);
+  border-color: var(--an-bleu);
+  color: var(--an-neutral-800);
 }
 
-/* Avertissement (étape Paiement ; classe jusqu'ici sans style, P-26) : texte --an-warning 4,8:1 sur --an-neutral-50 */
 .alert-warning {
-background: var(--an-neutral-50);
-border: 1px solid var(--an-warning);
-border-left-width: 4px;
-color: var(--an-warning);
+  background: var(--an-warning-pale);
+  border-color: var(--an-warning);
+  color: var(--an-warning);
 }
 
-/* Spinner */
+/* ===== Attente ===== */
 .spinner {
-width: 50px;
-height: 50px;
-border: 4px solid var(--light-gray);
-border-top-color: var(--secondary-blue);
-border-radius: 50%;
-animation: spin 1s linear infinite;
-}
-
-.spinner-small {
-width: 20px;
-height: 20px;
-border: 3px solid var(--white);
-border-top-color: transparent;
-border-radius: 50%;
-animation: spin 0.8s linear infinite;
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border: 3px solid var(--an-neutral-200);
+  border-top-color: var(--an-bleu);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
 }
 
 @keyframes spin {
-to { transform: rotate(360deg); }
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-.section-title {
-font-size: 2rem;
-}
-
-.btn {
-padding: 0.875rem 1.5rem;
-font-size: 0.9375rem;
-}
-
-.container {
-padding: 0 1rem;
-}
+  to { transform: rotate(360deg); }
 }
 
 /* Focus visible au clavier sur tout le site (P-28) ; variante claire sur fond sombre : .hero, .footer */
 :focus-visible {
-  outline: 3px solid var(--an-teal-700);
+  outline: 3px solid var(--an-bleu);
   outline-offset: 2px;
 }
 
@@ -288,90 +168,14 @@ padding: 0 1rem;
   border: 0;
 }
 
-/* ===== Boutons : socle global (P-27) =====
-   Règles .btn* jusqu'ici dans Landing/Hero.css, mais appliquées à toutes les pages (même feuille globale) :
-   déplacées ici sans modification, dans le même ordre, pour conserver le rendu de chaque page.
-   Couche finale (règles des Visiteurs, chargée en dernier) : src/boutons.css. */
-.btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  margin: 5px 0;
-  font-size: 1rem;
-  font-weight: 600;
-  border-radius: 12px;
-  border: none;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-
-.btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.2) 0%, transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.btn:hover::before {
-  opacity: 1;
-}
-
-.btn-primary {
-  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
-  color: white;
-  box-shadow: 0 10px 30px rgba(20, 184, 166, 0.3);
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 15px 40px rgba(20, 184, 166, 0.4);
-}
-
-.btn-secondary {
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(10px);
-  color: white;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-}
-
-.btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.5);
-  transform: translateY(-2px);
-}
-
-.btn-arrow {
-  transition: transform 0.3s;
-}
-
-.btn:hover .btn-arrow {
-  transform: translateX(4px);
-}
-
-@media (max-width: 768px) {
-  .btn {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (max-width: 768px) {
-  .btn {
-    width: 100%;
-    justify-content: center;
-    padding: 0.875rem 1.25rem;
-    font-size: 0.9375rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .btn {
-    padding: 0.75rem 1rem;
-    font-size: 0.875rem;
+/* Réglage « réduire les animations » de l'appareil : respecté sur tout le site */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
