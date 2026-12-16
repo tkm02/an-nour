@@ -3,8 +3,8 @@
 ## 1. Conventions observées (état au 2026-11-19)
 - **Fichiers** : composants `PascalCase.jsx`, chacun avec son CSS (`Hero.jsx` + `Hero.css`) ; pages dans `src/pages/`,
   composants par section dans `src/components/<Section>/`.
-- **Style** : CSS classique par composant, couleurs en dur (pas de variables globales), polices Google Fonts
-  (Plus Jakarta Sans, Inter, Playfair Display).
+- **Style** : CSS classique par composant, couleurs par les variables `--an-*` (`DESIGN_SYSTEM.md`, contrôle `src/styles.test.js`),
+  police unique Plus Jakarta Sans.
 - **Réseau** : mélange de `fetch` direct dans les composants (`StepDormitory`, `StepPayment`) et de `services/api.js`.
 - **État** : `useState` local + `localStorage` pour conserver l'inscription entre les étapes.
 - **Langue** : interface en français ; `lang="en"` dans `public/index.html`.

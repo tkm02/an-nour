@@ -1,181 +1,14 @@
-.step-form {
-  animation: fadeIn 0.4s ease-out;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.form-header {
-  margin-bottom: 2rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.form-header h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.form-header p {
-  color: var(--text-secondary);
-  font-size: 0.9375rem;
-}
-
-.form-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.form-group label {
+/* Étape 1 : informations personnelles (champs et boutons : src/boutons.css, cadre : src/pages/RegistrationPage.css) */
+.identite-avertissement {
+  padding: 0.75rem 1rem;
+  background: var(--an-warning-pale);
+  border-left: 4px solid var(--an-warning);
+  border-radius: var(--radius-sm);
+  color: var(--an-warning);
   font-weight: 600;
-  color: var(--text-primary);
-  font-size: 0.9375rem;
 }
 
-.required {
-  color: var(--error);
-}
-
-.form-group input,
-.form-group select {
-  padding: 0.875rem 1rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  font-size: 1rem;
-  font-family: inherit;
-  transition: var(--transition);
-  background: white;
-  color: var(--text-primary);
-}
-
-.form-group input:focus,
-.form-group select:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
-}
-
-.form-group input.error,
-.form-group select.error {
-  border-color: var(--error);
-}
-
-.error-message {
-  color: var(--error);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.radio-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.radio-card {
-  position: relative;
-  cursor: pointer;
-}
-
-.radio-card input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.radio-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1.25rem;
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  transition: var(--transition);
-  background: white;
-}
-
-.radio-card:hover .radio-label {
-  border-color: var(--primary);
-  background: rgba(15, 118, 110, 0.05);
-}
-
-.radio-card.active .radio-label {
-  border-color: var(--primary);
-  background: rgba(15, 118, 110, 0.1);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
-}
-
-.radio-icon {
-  font-size: 2rem;
-}
-
-.radio-label span:last-child {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.form-actions {
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .form-row {
-    grid-template-columns: 1fr;
-  }
-
-  .form-header h2 {
-    font-size: 1.25rem;
-  }
-
-  .radio-group {
-    grid-template-columns: 1fr;
-  }
-}
-
-.animate-slide-down {
-  animation: slideDown 0.3s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-/* Niveau académique en 2 étapes */
+/* Niveau académique : cycle, puis classe */
 .niveau-selection {
   display: flex;
   flex-direction: column;
@@ -184,83 +17,40 @@
 
 .cycle-buttons {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.625rem;
 }
 
 .cycle-btn {
-  padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 2px solid rgba(15, 118, 110, 0.3);
-  border-radius: 8px;
-  color: #6b7280;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid var(--an-neutral-500);
+  border-radius: var(--radius-sm);
+  color: var(--an-neutral-800);
+  font: inherit;
+  font-size: 0.9375rem;
   font-weight: 600;
-  font-size: 0.875rem;
   cursor: pointer;
-  transition: all 0.3s ease;
 }
 
 .cycle-btn:hover {
-  background: rgba(15, 118, 110, 0.1);
-  border-color: #14b8a6;
-  transform: translateY(-2px);
+  background: var(--an-bleu-pale);
 }
 
 .cycle-btn.active {
-  background: var(--an-teal-700); /* aplat : contraste du texte blanc (P-28) */
-  border-color: #14b8a6;
-  color: white;
-  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+  background: var(--an-bleu);
+  border-color: var(--an-bleu);
+  color: #ffffff;
 }
 
 .classe-selection {
-  padding: 1rem;
-  background: rgba(15, 118, 110, 0.05);
-  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .classe-label {
-  display: block;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: #0f766e;
-  margin-bottom: 0.5rem;
-}
-
-/* Animation slide down */
-.animate-slide-down {
-  animation: slideDown 0.3s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .cycle-buttons {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .cycle-btn {
-    font-size: 0.8125rem;
-    padding: 0.625rem 0.75rem;
-  }
-}
-.optional {
-  color: #6b7280;
-  font-weight: normal;
-  font-size: 0.85em;
-  margin-left: 4px;
-}
-
-input[type="tel"] {
-  letter-spacing: 0.5px;
 }

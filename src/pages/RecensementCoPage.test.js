@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import RecensementCoPage from "./RecensementCoPage";
 import * as service from "../services/recensementCo";
 import { compresserPhoto } from "../utils/recensementCo/photo";
@@ -79,7 +80,7 @@ const remplirIdentification = (commission = "Santé") => {
 const configurationChargee = () => screen.findByText(/Édition de test/);
 
 const afficher = async () => {
-  render(<RecensementCoPage delaiMinimalMs={0} />);
+  render(<RecensementCoPage delaiMinimalMs={0} />, { wrapper: MemoryRouter });
   await configurationChargee();
 };
 
@@ -106,7 +107,7 @@ describe("RecensementCoPage — affichage", () => {
   it("affiche l'étape 1 pendant le chargement : seuls la liste et « Continuer » attendent", async () => {
     let terminer;
     service.chargerConfiguration.mockReturnValue(new Promise((resolve) => (terminer = resolve)));
-    render(<RecensementCoPage delaiMinimalMs={0} />);
+    render(<RecensementCoPage delaiMinimalMs={0} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("heading", { name: "Identifiez-vous" })).toBeInTheDocument();
     repondreAncien("Oui");
     expect(screen.getByLabelText(/^Nom/)).toBeEnabled();
@@ -172,13 +173,13 @@ describe("RecensementCoPage — affichage", () => {
 
   it("recensement fermé : message explicite", async () => {
     service.chargerConfiguration.mockResolvedValue({ ...CONFIGURATION, ouvert: false, edition: null });
-    render(<RecensementCoPage delaiMinimalMs={0} />);
+    render(<RecensementCoPage delaiMinimalMs={0} />, { wrapper: MemoryRouter });
     expect(await screen.findByText("Le recensement n'est pas ouvert pour le moment.")).toBeInTheDocument();
   });
 
   it("serveur injoignable au chargement : alerte focalisée et bouton Réessayer", async () => {
     service.chargerConfiguration.mockRejectedValueOnce(new ErreurApi("reseau"));
-    render(<RecensementCoPage delaiMinimalMs={0} />);
+    render(<RecensementCoPage delaiMinimalMs={0} />, { wrapper: MemoryRouter });
     const alerte = await screen.findByRole("alert");
     expect(alerte).toHaveTextContent(/Impossible de contacter le serveur/);
     expect(alerte).toHaveFocus();

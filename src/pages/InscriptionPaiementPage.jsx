@@ -4,8 +4,8 @@
 // fixés par l'API. La confirmation est affichée par /paiement/retour après le passage sur Wave.
 // Contrat : dépôt Backend, docs/features/PAIEMENT_WAVE.md.
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { EDITION } from "../edition";
+import { useSearchParams } from "react-router-dom";
+import EntetePublic from "../components/Commun/EntetePublic";
 import {
   creerSessionWave,
   formaterMontant,
@@ -107,15 +107,9 @@ const InscriptionPaiementPage = ({ naviguer = (url) => window.location.assign(ur
 
   return (
     <div className="rco-page" lang="fr">
-      <header className="rco-entete">
-        <div className="rco-conteneur">
-          <p className="rco-surtitre">Séminaire {EDITION.nom}</p>
-          <h1>Paiement de votre inscription</h1>
-        </div>
-      </header>
+      <EntetePublic titre="Paiement de votre inscription" />
       <main className="rco-conteneur rco-principal">
         <div className="rco-carte" aria-live="polite">{contenu()}</div>
-        <p><Link to="/">Retour à l'accueil</Link></p>
       </main>
     </div>
   );

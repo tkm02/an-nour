@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import "./StepDormitory.css";
 import { chargerDortoirs } from "../../services/api";
+import Icone from "../Commun/Icone";
+import Telephones from "../Commun/Telephones";
 
 // Dortoirs Pépinière (5–11 ans) identifiés par leur CODE, stable côté API (« PEPINIERE-G » / « PEPINIERE-F ») :
 // les libellés (« Pépinière – Garçons/Filles ») ne doivent pas servir à la sélection (bug P-30).
@@ -11,56 +13,41 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
   const [error, setError] = useState("");
   const [apiError, setApiError] = useState("");
 
-  // Fetch dormitories from API
-  useEffect(() => {
-    const fetchDormitories = async () => {
-      try {
-        setLoading(true);
-        setApiError("");
-        setError(""); // Clear previous errors
-
-        const response = await chargerDortoirs(sexe);
-
-
-        let dortoirsData = [];
-        if (Array.isArray(response.data)) {
-          dortoirsData = response.data;
-        } else if (
-          response.data.dormitories &&
-          Array.isArray(response.data.dormitories)
-        ) {
-          dortoirsData = response.data.dormitories;
-        } else if (response.data.data && Array.isArray(response.data.data)) {
-          dortoirsData = response.data.data;
-        } else {
-          setApiError(
-            "Réponse inattendue du serveur. Réessayez plus tard ou contactez l'organisation."
-          );
-          setLoading(false);
-          return;
-        }
-
-        setDortoirs(dortoirsData);
-        setLoading(false);
-      } catch (err) {
-        setApiError(
-          err.response?.data?.message ||
-            "Impossible de charger les dortoirs. Vérifiez votre connexion puis réessayez."
-        );
-        setLoading(false);
-        setDortoirs([]);
-      }
-    };
-
-    if (sexe) {
-      fetchDormitories();
-    } else {
+  // Liste des dortoirs : au premier affichage, puis à la demande (« Réessayer » relance la requête seule, sans
+  // recharger la page, pour ne rien perdre de la saisie)
+  const charger = useCallback(async () => {
+    if (!sexe) {
       setDortoirs([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setApiError("");
+    setError("");
+    try {
+      const { data: reponse } = await chargerDortoirs(sexe);
+      const liste = [reponse, reponse?.dormitories, reponse?.data].find(Array.isArray);
+      if (!liste) {
+        setApiError("Réponse inattendue du serveur. Réessayez plus tard ou contactez l'organisation.");
+        return;
+      }
+      setDortoirs(liste);
+    } catch (err) {
+      setApiError(
+        err.response?.data?.message ||
+          "Impossible de charger les dortoirs. Vérifiez votre connexion puis réessayez."
+      );
+      setDortoirs([]);
+    } finally {
       setLoading(false);
     }
   }, [sexe]);
 
-  // ✅ Auto-select "Pépinière" dormitory for age 5–11
+  useEffect(() => {
+    charger();
+  }, [charger]);
+
+  // Pépinière (5–11 ans) : dortoir attribué automatiquement
   useEffect(() => {
     const age = Number(data.age);
     if (!age || age < 5 || age > 11) return;
@@ -130,13 +117,18 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
     onNext();
   };
 
+  const precedent = (
+    <button type="button" className="btn btn-secondary" onClick={onPrevious}>
+      <Icone nom="arrow-left" />
+      Précédent
+    </button>
+  );
+
   if (loading) {
     return (
-      <div className="step-form">
-        <div className="loading-spinner">
-          <div className="spinner"></div>
-          <p>Chargement des dortoirs disponibles…</p>
-        </div>
+      <div className="step-form etape-message" role="status">
+        <span className="spinner" aria-hidden="true"></span>
+        <p>Chargement des dortoirs disponibles…</p>
       </div>
     );
   }
@@ -144,67 +136,37 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
   if (apiError) {
     return (
       <div className="step-form">
-        <div className="error-container">
-          <div className="error-icon">⚠️</div>
-          <h3>Erreur de connexion</h3>
+        <div className="etape-message" role="alert">
+          <h2>Erreur de connexion</h2>
           <p>{apiError}</p>
-          <div className="form-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ margin: "0 5px" }}
-              onClick={onPrevious}
-            >
-              ← Précédent
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => window.location.reload()}
-            >
-              Réessayer
-            </button>
-          </div>
+        </div>
+        <div className="form-actions">
+          {precedent}
+          <button type="button" className="btn btn-primary" onClick={charger}>
+            Réessayer
+          </button>
         </div>
       </div>
     );
   }
 
-  const allFull =
-    Array.isArray(dortoirs) &&
-    dortoirs.length > 0 &&
-    dortoirs.every((d) => (d.available || 0) === 0);
+  const allFull = dortoirs.length > 0 && dortoirs.every((d) => (d.available || 0) === 0);
 
   if (allFull) {
     return (
       <div className="step-form">
-        <div className="no-availability-container">
-          <div className="icon-large">🏠</div>
-          <h3>Aucun Dortoir Disponible</h3>
-          <p>
-            Tous les dortoirs {sexe === "M" ? "masculins" : "féminins"} sont
-            actuellement complets.
-          </p>
-
-          <div className="info-card">
-            <p>
-              <strong>Que faire ?</strong> – Contactez-nous au{" "}
-              <a href="tel:+2250787944973">+2250787944973</a> – Envoyez un email
-              à <a href="mailto:contact@annour.ci">contact@annour.ci</a> –
-              Réessayez plus tard
-            </p>
-          </div>
-
-          <div className="form-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ margin: "0 5px" }}
-              onClick={onPrevious}
-            >
-              ← Précédent
-            </button>
-          </div>
+        <div className="etape-message" role="status">
+          <h2>Aucun dortoir disponible</h2>
+          <p>Tous les dortoirs {sexe === "M" ? "des frères" : "des sœurs"} sont complets pour le moment.</p>
+          <p>Réessayez plus tard, ou contactez-nous :</p>
+          <Telephones />
+          <a href="mailto:contact@annour.ci">contact@annour.ci</a>
+        </div>
+        <div className="form-actions">
+          {precedent}
+          <button type="button" className="btn btn-primary" onClick={charger}>
+            Vérifier à nouveau
+          </button>
         </div>
       </div>
     );
@@ -215,18 +177,18 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
 
   return (
     <div className="step-form">
-      <div className="step-header">
-        <h2>🏠 Sélection du Dortoir</h2>
+      <div className="form-header">
+        <h2>Choix du dortoir</h2>
         <p>
           {isPepiniereAge
             ? "Pour les 5-11 ans, le dortoir Pépinière est attribué automatiquement."
-            : "Sélectionnez votre dortoir parmi les options disponibles"}
+            : "Choisissez votre dortoir parmi ceux qui ont encore des places"}
         </p>
       </div>
     
       {error && (
-        <div className="alert alert-error">
-          <span>⚠️</span>
+        <div className="alert alert-error" role="alert">
+          <Icone nom="circle-alert" />
           <span>{error}</span>
         </div>
       )}
@@ -278,7 +240,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
                   <div className="dormitory-card-header">
                     <h3 className="dormitory-name">{dortoir.name}</h3>
                     {isSelected && (
-                      <span className="selected-badge">✓</span>
+                      <span className="selected-badge"><Icone nom="circle-check" taille={18} /> Choisi</span>
                     )}
                   </div>
 
@@ -306,7 +268,7 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
                       isAvailable ? "disponible" : "indisponible"
                     }`}
                   >
-                    {isAvailable ? "✓ Disponible" : "✗ Indisponible"}
+                    {isAvailable ? "Disponible" : "Complet"}
                   </div>
                 </div>
               );
@@ -317,49 +279,10 @@ const StepDormitory = ({ data, sexe, onChange, onNext, onPrevious }) => {
         </div>
 
         <div className="form-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ margin: "0 5px" }}
-            onClick={onPrevious}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-            Précédent
-          </button>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ margin: "0 5px" }}
-            disabled={!data.dortoir}
-          >
-            Suivant
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 5l7 7-7 7"
-              />
-            </svg>
+          {precedent}
+          <button type="submit" className="btn btn-primary" disabled={!data.dortoir}>
+            Continuer
+            <Icone nom="arrow-right" />
           </button>
         </div>
       </form>

@@ -170,7 +170,7 @@
   color: #6b7280;
 }
 
-.amount {
+.landing-page .amount {
   font-size: 4rem;
   font-weight: 900;
   background: linear-gradient(135deg, #0f766e, #14b8a6);
@@ -493,7 +493,7 @@
     padding: 2rem 1.5rem;
   }
 
-  .amount {
+  .landing-page .amount {
     font-size: 3rem;
   }
 

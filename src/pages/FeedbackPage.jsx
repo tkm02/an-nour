@@ -1,340 +1,250 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { createFeedback } from '../services/api';
-import './FeedbackPage.css';
+// Avis sur le séminaire. Champs et styles partagés avec les autres formulaires publics (.rco-*) ; notes et échelle :
+// FeedbackPage.css.
+import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import EntetePublic from "../components/Commun/EntetePublic";
+import Champ from "../components/RecensementCo/Champ";
+import { createFeedback } from "../services/api";
+import "./RecensementCoPage.css";
+import "./FeedbackPage.css";
 
-// Notation accessible au clavier (P-25) : chaque valeur est un radio natif masqué visuellement, placé dans
-// l'élément existant (rendu inchangé) ; le clic souris sur l'étoile reste géré par son onClick.
-const NoteEtoiles = ({ name, label, value, onSelect }) => (
-  <div className="rating-stars" role="radiogroup" aria-label={label}>
-    {[1, 2, 3, 4, 5].map((star) => (
-      <span
-        key={star}
-        className={`star ${star <= value ? 'active' : ''}`}
-        onClick={() => onSelect(star)}
-      >
-        <input
-          type="radio"
-          className="visually-hidden"
-          name={name}
-          value={star}
-          checked={value === star}
-          onChange={() => onSelect(star)}
-          aria-label={`${star} sur 5`}
-        />
-        <span aria-hidden="true">★</span>
-      </span>
-    ))}
+const LONGUEUR_MAX_TEXTE = 2000; // limite de l'API
+
+const VIDE = {
+  gender: "",
+  globalRating: 0,
+  organizationRating: 5,
+  cateringRating: 0,
+  accommodationRating: 0,
+  trainingRating: 0,
+  contentQuality: 0,
+  durationAppropriate: "",
+  recommend: "",
+  likedAspects: "",
+  improvementAspects: "",
+  contactName: "",
+};
+
+const NOTE_REQUISE = "Choisissez une note de 1 à 5.";
+const CHOIX_REQUIS = "Choisissez une réponse.";
+const TEXTE_REQUIS = "Écrivez une réponse, même courte.";
+
+// Ordre d'affichage : le premier champ en erreur reçoit le focus
+const REGLES = [
+  ["gender", CHOIX_REQUIS],
+  ["globalRating", NOTE_REQUISE],
+  ["cateringRating", NOTE_REQUISE],
+  ["accommodationRating", NOTE_REQUISE],
+  ["trainingRating", NOTE_REQUISE],
+  ["contentQuality", NOTE_REQUISE],
+  ["durationAppropriate", CHOIX_REQUIS],
+  ["recommend", CHOIX_REQUIS],
+  ["likedAspects", TEXTE_REQUIS],
+  ["improvementAspects", TEXTE_REQUIS],
+];
+
+export const validerAvis = (valeurs) =>
+  Object.fromEntries(
+    REGLES.filter(([champ]) => !String(valeurs[champ] || "").trim()).map(([champ, message]) => [champ, message])
+  );
+
+// Groupe de choix : titre relié, message d'erreur annoncé avec le groupe
+const Groupe = ({ champ, titre, erreur, className, children }) => (
+  <div className={`rco-champ${erreur ? " rco-champ-erreur" : ""}`}>
+    <p className="rco-libelle" id={`avis-${champ}-titre`}>{titre}</p>
+    <div
+      className={className}
+      role="radiogroup"
+      aria-labelledby={`avis-${champ}-titre`}
+      aria-describedby={erreur ? `avis-${champ}-erreur` : undefined}
+      aria-invalid={erreur ? true : undefined}
+    >
+      {children}
+    </div>
+    {erreur && <p className="rco-message-erreur" id={`avis-${champ}-erreur`}>{erreur}</p>}
   </div>
 );
 
+// Notes accessibles au clavier (P-25) : chaque valeur est un radio natif masqué visuellement dans son étoile
+const NoteEtoiles = ({ champ, titre, valeur, erreur, onChoisir }) => (
+  <Groupe champ={champ} titre={titre} erreur={erreur} className="avis-etoiles">
+    {[1, 2, 3, 4, 5].map((note) => (
+      <label key={note} className={`avis-etoile${note <= valeur ? " active" : ""}`}>
+        <input
+          type="radio"
+          className="visually-hidden"
+          id={note === 1 ? `avis-${champ}` : undefined}
+          name={champ}
+          value={note}
+          checked={valeur === note}
+          onChange={() => onChoisir(champ, note)}
+          aria-label={`${note} sur 5`}
+        />
+        <span aria-hidden="true">★</span>
+      </label>
+    ))}
+  </Groupe>
+);
+
+const Choix = ({ champ, titre, options, valeur, erreur, onChoisir }) => (
+  <Groupe champ={champ} titre={titre} erreur={erreur} className="rco-options">
+    {options.map(([code, libelle], index) => (
+      <label key={code} className="rco-option">
+        <input
+          type="radio"
+          id={index === 0 ? `avis-${champ}` : undefined}
+          name={champ}
+          value={code}
+          checked={valeur === code}
+          onChange={() => onChoisir(champ, code)}
+        />
+        {libelle}
+      </label>
+    ))}
+  </Groupe>
+);
+
+const OUI_NON = [["true", "Oui"], ["false", "Non"]];
+
 const FeedbackPage = () => {
-  const navigate = useNavigate();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    globalRating: 0,
-    organizationRating: 5,
-    cateringRating: 0,
-    accommodationRating: 0,
-    trainingRating: 0,
-    gender: '',
-    contentQuality: 0,
-    durationAppropriate: '',
-    recommend: '',
-    likedAspects: '',
-    improvementAspects: '',
-    contactName: ''
-  });
+  const [valeurs, setValeurs] = useState(VIDE);
+  const [erreurs, setErreurs] = useState({});
+  const [envoi, setEnvoi] = useState(false);
+  const [echec, setEchec] = useState("");
+  const [envoye, setEnvoye] = useState(false);
+  const zoneMessage = useRef(null);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+  useEffect(() => {
+    if (echec || envoye) zoneMessage.current?.focus();
+  }, [echec, envoye]);
+
+  const choisir = (champ, valeur) => {
+    setValeurs((v) => ({ ...v, [champ]: valeur }));
+    setErreurs(({ [champ]: _corrigee, ...reste }) => reste);
   };
+  const saisir = (champ) => (e) => choisir(champ, e.target.value);
 
-  const handleRating = (value) => {
-    setFormData(prev => ({
-      ...prev,
-      globalRating: value
-    }));
-  };
-
-  const handleScale = (value) => {
-    setFormData(prev => ({
-      ...prev,
-      contentQuality: value
-    }));
-  };
-
-  const handleSubmit = async (e) => {
+  const envoyer = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    
-    // Map form state to API schema
-    const payload = {
-      sexe: formData.gender,
-      nom: formData.contactName,
-      note_globale: Number(formData.globalRating),
-      qualite_nourriture: Number(formData.cateringRating),
-      confort_dortoirs: Number(formData.accommodationRating),
-      qualite_formations: Number(formData.trainingRating),
-      qualite_contenu: Number(formData.contentQuality),
-      note_organisation: Number(formData.organizationRating),
-      duree_appropriee: formData.durationAppropriate === 'true',
-      recommande: formData.recommend === 'true',
-      points_apprecies: formData.likedAspects,
-      suggestions: formData.improvementAspects
-    };
-
+    if (envoi) return;
+    const trouvees = validerAvis(valeurs);
+    setErreurs(trouvees);
+    const premiere = REGLES.find(([champ]) => trouvees[champ]);
+    if (premiere) {
+      document.getElementById(`avis-${premiere[0]}`)?.focus();
+      return;
+    }
+    setEnvoi(true);
+    setEchec("");
     try {
-      await createFeedback(payload);
-      alert('Merci pour votre avis !');
-      navigate('/');
-    } catch (error) {
-      // Journal réservé au développement (B-36)
-      if (process.env.NODE_ENV === 'development') console.error('Error submitting feedback:', error);
-      alert('Une erreur est survenue. Veuillez réessayer.');
+      await createFeedback({
+        sexe: valeurs.gender,
+        nom: valeurs.contactName.trim(),
+        note_globale: valeurs.globalRating,
+        qualite_nourriture: valeurs.cateringRating,
+        confort_dortoirs: valeurs.accommodationRating,
+        qualite_formations: valeurs.trainingRating,
+        qualite_contenu: valeurs.contentQuality,
+        note_organisation: Number(valeurs.organizationRating),
+        duree_appropriee: valeurs.durationAppropriate === "true",
+        recommande: valeurs.recommend === "true",
+        points_apprecies: valeurs.likedAspects.trim(),
+        suggestions: valeurs.improvementAspects.trim(),
+      });
+      setEnvoye(true);
+    } catch {
+      setEchec("Votre avis n'a pas pu être envoyé. Vérifiez votre connexion puis réessayez : vos réponses sont conservées.");
     } finally {
-      setIsSubmitting(false);
+      setEnvoi(false);
     }
   };
 
+  const nombreErreurs = Object.keys(erreurs).length;
+  const note = (champ, titre) => (
+    <NoteEtoiles champ={champ} titre={titre} valeur={valeurs[champ]} erreur={erreurs[champ]} onChoisir={choisir} />
+  );
+
   return (
-    <div className="feedback-page">
-      <div className="feedback-container">
-        <div className="feedback-header">
-          <h1>Votre Avis Compte</h1>
-          <p>Aidez-nous à améliorer les prochains séminaires</p>
-        </div>
+    <div className="rco-page">
+      <EntetePublic titre="Votre avis compte" />
+      <main className="rco-conteneur rco-principal">
+        <div className="rco-carte">
+          {envoye ? (
+            <>
+              <div ref={zoneMessage} tabIndex={-1} className="rco-alerte rco-alerte-succes" role="status">
+                <p className="rco-alerte-titre">Merci pour votre avis !</p>
+                <p>Il nous aidera à améliorer les prochains séminaires.</p>
+              </div>
+              <div className="rco-actions">
+                <Link className="rco-bouton rco-bouton-principal" to="/">Retour à l'accueil</Link>
+              </div>
+            </>
+          ) : (
+            <form className="rco-formulaire" onSubmit={envoyer} noValidate>
+              <p>Aidez-nous à améliorer les prochains séminaires. Seul votre nom est facultatif.</p>
+              <p className="visually-hidden" role="status">
+                {nombreErreurs > 0 && `${nombreErreurs} réponse${nombreErreurs > 1 ? "s" : ""} à compléter.`}
+              </p>
 
-        <form onSubmit={handleSubmit} className="feedback-form">
-          {/* Gender */}
-          <div className="form-group">
-            {/* Libellés reliés aux contrôles (P-28) */}
-            <label id="avis-sexe-titre">Sexe</label>
-            <div className="radio-group" role="radiogroup" aria-labelledby="avis-sexe-titre">
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="gender"
-                  value="M"
-                  checked={formData.gender === 'M'}
-                  onChange={handleChange}
-                  required
-                />
-                Homme
-              </label>
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="gender"
-                  value="F"
-                  checked={formData.gender === 'F'}
-                  onChange={handleChange}
-                />
-                Femme
-              </label>
-            </div>
-          </div>
+              <Choix champ="gender" titre="Sexe" options={[["M", "Homme"], ["F", "Femme"]]} valeur={valeurs.gender}
+                erreur={erreurs.gender} onChoisir={choisir} />
+              {note("globalRating", "Note globale du séminaire")}
 
-          {/* Global Rating - Stars */}
-          <div className="form-group">
-            <label>Note globale du séminaire</label>
-            <NoteEtoiles
-              name="globalRating-etoiles"
-              label="Note globale du séminaire"
-              value={formData.globalRating}
-              onSelect={handleRating}
-            />
-            <input 
-              type="hidden" 
-              name="globalRating" 
-              required 
-              value={formData.globalRating || ''} 
-            />
-          </div>
-
-          {/* Organization - Range */}
-          <div className="form-group">
-            <label htmlFor="avis-organisation">Comment jugez-vous l'organisation ? (0-10)</label>
-            <div className="range-container">
-              <input
-                id="avis-organisation"
-                type="range"
-                name="organizationRating"
-                min="0"
-                max="10"
-                value={formData.organizationRating}
-                onChange={handleChange}
-              />
-              <span className="range-value">{formData.organizationRating}/10</span>
-            </div>
-          </div>
-
-          {/* Catering Rating */}
-          <div className="form-group">
-            <label>Qualité de la nourriture</label>
-            <NoteEtoiles
-              name="cateringRating-etoiles"
-              label="Qualité de la nourriture"
-              value={formData.cateringRating}
-              onSelect={(note) => setFormData(prev => ({ ...prev, cateringRating: note }))}
-            />
-          </div>
-
-          {/* Accommodation Rating */}
-          <div className="form-group">
-            <label>Confort des dortoirs</label>
-            <NoteEtoiles
-              name="accommodationRating-etoiles"
-              label="Confort des dortoirs"
-              value={formData.accommodationRating}
-              onSelect={(note) => setFormData(prev => ({ ...prev, accommodationRating: note }))}
-            />
-          </div>
-
-          {/* Training Rating */}
-          <div className="form-group">
-            <label>Qualité des formations</label>
-            <NoteEtoiles
-              name="trainingRating-etoiles"
-              label="Qualité des formations"
-              value={formData.trainingRating}
-              onSelect={(note) => setFormData(prev => ({ ...prev, trainingRating: note }))}
-            />
-          </div>
-
-          {/* Content Quality - Scale 1-5 */}
-          <div className="form-group">
-            <label>Qualité du contenu</label>
-            <div className="scale-container" role="radiogroup" aria-label="Qualité du contenu">
-              {[1, 2, 3, 4, 5].map((num) => (
-                <div
-                  key={num}
-                  className={`scale-item ${formData.contentQuality === num ? 'selected' : ''}`}
-                  onClick={() => handleScale(num)}
-                >
-                  <input
-                    type="radio"
-                    className="visually-hidden"
-                    name="contentQuality-echelle"
-                    value={num}
-                    checked={formData.contentQuality === num}
-                    onChange={() => handleScale(num)}
-                    aria-label={`${num} sur 5`}
-                  />
-                  <span aria-hidden="true">{num}</span>
+              <div className="rco-champ">
+                <label className="rco-libelle" htmlFor="avis-organisation">
+                  Comment jugez-vous l'organisation ? (0-10)
+                </label>
+                <div className="avis-curseur">
+                  <input id="avis-organisation" type="range" min="0" max="10" value={valeurs.organizationRating}
+                    onChange={saisir("organizationRating")} />
+                  <output htmlFor="avis-organisation">{valeurs.organizationRating}/10</output>
                 </div>
-              ))}
-            </div>
-            <input 
-              type="hidden" 
-              name="contentQuality" 
-              required 
-              value={formData.contentQuality || ''} 
-            />
-          </div>
+              </div>
 
-          {/* True/False Questions */}
-          <div className="form-group">
-            <label id="avis-duree-titre">La durée du séminaire était-elle appropriée ?</label>
-            <div className="radio-group" role="radiogroup" aria-labelledby="avis-duree-titre">
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="durationAppropriate"
-                  value="true"
-                  checked={formData.durationAppropriate === 'true'}
-                  onChange={handleChange}
-                  required
-                />
-                Oui
-              </label>
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="durationAppropriate"
-                  value="false"
-                  checked={formData.durationAppropriate === 'false'}
-                  onChange={handleChange}
-                />
-                Non
-              </label>
-            </div>
-          </div>
+              {note("cateringRating", "Qualité de la nourriture")}
+              {note("accommodationRating", "Confort des dortoirs")}
+              {note("trainingRating", "Qualité des formations")}
+              {note("contentQuality", "Qualité du contenu")}
 
-          <div className="form-group">
-            <label id="avis-recommande-titre">Recommanderiez-vous ce séminaire ?</label>
-            <div className="radio-group" role="radiogroup" aria-labelledby="avis-recommande-titre">
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="recommend"
-                  value="true"
-                  checked={formData.recommend === 'true'}
-                  onChange={handleChange}
-                  required
-                />
-                Oui
-              </label>
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="recommend"
-                  value="false"
-                  checked={formData.recommend === 'false'}
-                  onChange={handleChange}
-                />
-                Non
-              </label>
-            </div>
-          </div>
+              <Choix champ="durationAppropriate" titre="La durée du séminaire était-elle appropriée ?" options={OUI_NON}
+                valeur={valeurs.durationAppropriate} erreur={erreurs.durationAppropriate} onChoisir={choisir} />
+              <Choix champ="recommend" titre="Recommanderiez-vous ce séminaire ?" options={OUI_NON}
+                valeur={valeurs.recommend} erreur={erreurs.recommend} onChoisir={choisir} />
 
-          {/* Text Areas */}
-          <div className="form-group">
-            <label htmlFor="avis-apprecie">Qu'avez-vous le plus apprécié ?</label>
-            <textarea
-              id="avis-apprecie"
-              name="likedAspects"
-              value={formData.likedAspects}
-              onChange={handleChange}
-              placeholder="Dites-nous ce qui vous a plu..."
-              required
-            />
-          </div>
+              <Champ id="avis-likedAspects" libelle="Qu'avez-vous le plus apprécié ?" erreur={erreurs.likedAspects}>
+                {(attributs) => (
+                  <textarea {...attributs} rows={4} maxLength={LONGUEUR_MAX_TEXTE} value={valeurs.likedAspects}
+                    onChange={saisir("likedAspects")} />
+                )}
+              </Champ>
+              <Champ id="avis-improvementAspects" libelle="Que pouvons-nous améliorer ?"
+                erreur={erreurs.improvementAspects}>
+                {(attributs) => (
+                  <textarea {...attributs} rows={4} maxLength={LONGUEUR_MAX_TEXTE} value={valeurs.improvementAspects}
+                    onChange={saisir("improvementAspects")} />
+                )}
+              </Champ>
+              <Champ id="avis-nom" libelle="Votre nom" facultatif>
+                {(attributs) => (
+                  <input {...attributs} type="text" autoComplete="name" maxLength={80} value={valeurs.contactName}
+                    onChange={saisir("contactName")} />
+                )}
+              </Champ>
 
-          <div className="form-group">
-            <label htmlFor="avis-ameliorer">Que pouvons-nous améliorer ?</label>
-            <textarea
-              id="avis-ameliorer"
-              name="improvementAspects"
-              value={formData.improvementAspects}
-              onChange={handleChange}
-              placeholder="Vos suggestions sont précieuses..."
-              required
-            />
-          </div>
-
-          {/* Optional Contact */}
-          <div className="form-group">
-            <label htmlFor="avis-nom">Votre nom (Optionnel)</label>
-            <input
-              id="avis-nom"
-              type="text"
-              name="contactName"
-              value={formData.contactName}
-              onChange={handleChange}
-              placeholder="Pour vous recontacter si nécessaire"
-            />
-          </div>
-
-          <button type="submit" className="submit-btn" disabled={isSubmitting}>
-            {isSubmitting ? 'Envoi en cours...' : 'Envoyer mon avis'}
-          </button>
-        </form>
-      </div>
+              {echec && (
+                <div ref={zoneMessage} tabIndex={-1} className="rco-alerte rco-alerte-erreur" role="alert">
+                  <p>{echec}</p>
+                </div>
+              )}
+              <div className="rco-actions">
+                <button type="submit" className="rco-bouton rco-bouton-principal" disabled={envoi}>
+                  {envoi ? "Envoi en cours…" : "Envoyer mon avis"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </main>
     </div>
   );
 };
