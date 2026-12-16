@@ -4,6 +4,45 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — expiration des inscriptions impayées (2026-12-15, à déployer après l'API)
+- Étape Paiement : date limite affichée après l'enregistrement, si l'API applique la règle des 5 jours.
+- Pages de paiement : message de l'API affiché quand un paiement en retard trouve le dortoir complet.
+
+### Sécurité — en-têtes et dépendances (revue du 2026-12-15, lot C)
+- `vercel.json` : Content-Security-Policy (aucun script d'un autre domaine), anti-cadre, `nosniff`,
+  Referrer-Policy et Permissions-Policy.
+- `npm audit fix` sans rupture ; les alertes restantes viennent des outils de build de `react-scripts`.
+- Retrait de `utils/cloudinaryUpload.js`, inutilisé depuis la fin de l'envoi des reçus, et de ses variables.
+
+### Sécurité — anti-robot et reprise du paiement (revue du 2026-12-15, lot B, à déployer après l'API)
+- Étape Paiement : `POST /registrations` envoie le jeton du formulaire (`hooks/useJetonFormulaire.js`, renouvelé une
+  fois s'il est refusé) et un champ piège. L'API peut ensuite exiger le jeton (`INSCRIPTION_JETON_OBLIGATOIRE`).
+- Nouvelle page `/inscription/paiement?j=…` : reprise du paiement d'une inscription par le lien renvoyé par
+  l'administration (matricule et montant seulement).
+
+### Modifié — paiement Wave en ligne (2026-12-14)
+- Étape Paiement : bouton « Payer avec Wave ». L'inscription est enregistrée (en attente de paiement), la page Wave
+  s'ouvre dans un nouvel onglet et l'étape interroge l'API. Le bouton « Terminer l'inscription » reste **grisé**
+  tant que l'API n'a pas renvoyé le statut « paye » (webhook Wave ou relecture de la session). Montant fixé par l'API.
+- Stands : le paiement Wave se fait **à l'envoi du formulaire, avant la validation** par l'organisation (hook commun
+  `hooks/usePaiementWave.js`). « Payer X FCFA avec Wave » crée la demande puis ouvre Wave ; « Envoyer ma demande »
+  reste grisé jusqu'au paiement confirmé. Demande non retenue : remboursement annoncé.
+- Nouvelles pages `/paiement/retour` (retour de Wave : statut, relance en cas d'échec) et `/stands/paiement`
+  (reprise du paiement d'une demande de stand par le lien renvoyé par l'organisation).
+- Textes FAQ, stands et confirmation mis à jour.
+
+### Supprimé — envoi de la capture du reçu (2026-12-14)
+- Plus d'upload du reçu ni de `POST /registrations/verify-receipt` (`verifierRecu` retiré de `services/api.js`).
+
+### Modifié — reçu d'inscription v2 (lot 7, 2026-12-14)
+- Nouveau reçu PDF (`PDFGenerator.jsx`, règles `utils/recu.js`) : charte commune (bleu, sarcelle, vert anis), QR plus
+  grand avec légende, matricule, statut de paiement **honnête** (« vérifié » seulement si l'API l'indique ; sinon
+  « preuve de paiement reçue, vérification en cours » ou « en attente »), photo d'identité si elle a été envoyée,
+  séjour et mode d'emploi en 3 étapes. **Plus aucune donnée de santé** sur le reçu (document qui circule).
+- QR code généré **dans le navigateur** (dépendance `qrcode` ^1.5.4, déjà utilisée par le back-office) : le matricule
+  n'est plus envoyé à `api.qrserver.com` (P-21 résolu). Contenu du QR inchangé (matricule seul).
+- Bouton « Télécharger mon reçu (PDF) » ; message d'erreur si la génération échoue.
+
 ### Modifié — stands : offres, exposants et règlement (2026-12-07, à déployer après l'API)
 - Fiche `/stands` en deux étapes. **Fiche** : choix de l'offre (Petit stand à 15 000 FCFA, Grand stand à 25 000 FCFA,
   offres et prix lus dans la configuration de l'API), nom, prénoms et sexe du titulaire, puis du second exposant pour

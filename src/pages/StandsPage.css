@@ -154,3 +154,27 @@
 .stand-reglement-conclusion {
   font-weight: 600;
 }
+
+/* Page de paiement d'un stand validé (lien personnel, paiement Wave) */
+.stand-paiement-details {
+  margin: 0.75rem 0 1rem;
+  padding-left: 1.25rem;
+  line-height: 1.7;
+}
+
+/* Paiement Wave à l'envoi de la demande (2026-12-14) */
+.stand-paiement {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.stand-paiement .rco-actions a.rco-bouton {
+  text-decoration: none;
+  text-align: center;
+}
+
+.rco-formulaire button[type="submit"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -989,3 +989,98 @@ to { transform: rotate(360deg); }
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* ===== PAIEMENT EN LIGNE WAVE : ATTENTE DE LA CONFIRMATION (2026-12-14) ===== */
+.wave-attente {
+  gap: 1rem;
+}
+
+.wave-attente-entete {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  background: rgba(20, 50, 100, 0.06);
+  border: 1px solid rgba(20, 50, 100, 0.15);
+}
+
+.wave-attente-entete h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.0625rem;
+  color: var(--an-blue-900);
+}
+
+.wave-attente-entete p {
+  margin: 0;
+  color: var(--an-neutral-800);
+  line-height: 1.5;
+}
+
+.spinner.spinner-sombre {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+  border-color: rgba(20, 50, 100, 0.2);
+  border-top-color: var(--an-blue-900);
+}
+
+.wave-matricule {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--an-neutral-800);
+}
+
+.alert-warning {
+  background: rgba(180, 83, 9, 0.08);
+  border: 1px solid rgba(180, 83, 9, 0.3);
+  color: #92400e;
+}
+
+.wave-lien {
+  display: inline-flex;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}
+
+.wave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+@media (max-width: 480px) {
+  .wave-actions .btn {
+    width: 100%;
+  }
+}
+
+.alert-success {
+  background: rgba(21, 128, 61, 0.08);
+  border: 1px solid rgba(21, 128, 61, 0.3);
+  color: #166534;
+}
+
+/* Bouton « Terminer l'inscription » grisé tant que le paiement n'est pas confirmé */
+.form-actions .btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wave-aide {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+  font-size: 0.875rem;
+  color: var(--an-neutral-800);
+}
+
+.wave-form-actions {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.wave-form-actions .btn-primary {
+  margin-left: auto;
+}

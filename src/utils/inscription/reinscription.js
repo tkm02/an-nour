@@ -94,9 +94,10 @@ export const ficheVersFormulaire = (fiche, aujourdHui = new Date()) => ({
 // ---------------------------------------------------------------- envoi de l'inscription
 /**
  * Corps de POST /registrations (structure existante) + `reinscription: {jeton}` si la personne a suivi le parcours
- * de réinscription. `source` = inscription complète (mémoire + preuve de paiement conservée).
+ * de réinscription. `source` = inscription complète (mémoire + preuve de paiement conservée). `antiRobot` :
+ * {jeton, siteWeb} = jeton du formulaire et champ piège (vide pour un humain).
  */
-export const construireInscription = (source, jetonReinscription = null, optionsPhoto = {}) => {
+export const construireInscription = (source, jetonReinscription = null, optionsPhoto = {}, antiRobot = {}) => {
   const personnel = source.personalInfo || {};
   const corps = {
     personalInfo: {
@@ -121,20 +122,22 @@ export const construireInscription = (source, jetonReinscription = null, options
       // revue des lots 3-4 : jamais envoyé sans donnée de santé déclarée
       consentementSante: Boolean(source.healthInfo?.consentementSante) && santeRenseignee(source.healthInfo || {}),
     },
-    paymentInfo: {
-      transactionId: source.paymentInfo?.transactionId,
-      receiptUrl: source.paymentInfo?.receiptUrl,
-      amount: source.paymentInfo?.amount,
-    },
+    // Plus de paymentInfo (2026-12-14) : paiement en ligne Wave après la création, montant fixé par l'API
   };
   if (jetonReinscription) {
     // optionsPhoto : reprise de la photo de l'an dernier ({reprendre_photo, consentement_photo}, utils/inscription/photo.js)
     corps.reinscription = { jeton: jetonReinscription, ...optionsPhoto };
   }
+  if (antiRobot.jeton) corps.jeton_formulaire = antiRobot.jeton;
+  if (antiRobot.siteWeb) corps.site_web = antiRobot.siteWeb;
   return corps;
 };
 
 // ---------------------------------------------------------------- erreurs
+/** POST /registrations refusé car le jeton du formulaire est expiré, trop récent ou épuisé (400). */
+export const formulaireExpire = (erreurAxios) =>
+  erreurAxios?.response?.status === 400 && /formulaire expir/i.test(String(erreurAxios.response.data?.detail || ""));
+
 export const MESSAGE_FORMULAIRE_EXPIRE =
   "Pour votre sécurité, le formulaire a expiré. Vos réponses sont conservées : appuyez de nouveau sur « Rechercher ».";
 export const MESSAGE_REFUS_REPETE =

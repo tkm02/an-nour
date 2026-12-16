@@ -1,10 +1,12 @@
 
 // src/components/Registration/StepConfirmation.jsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { useNavigate } from 'react-router-dom';
 import PDFGenerator from '../PDFGenerator';
 import './StepConfirmation.css';
 import { EDITION } from '../../edition';
+import { OPTIONS_QR } from '../../utils/recu';
 import { effacerInscription, inscriptionComplete } from '../../utils/inscription/stockage';
 import { ApercuPhoto } from '../RecensementCo/PhotoField';
 import '../../pages/RecensementCoPage.css';
@@ -59,15 +61,37 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
     return complete.personalInfo?.nom || complete.matricule ? complete : null;
   });
 
-  // QR code généré à partir du matricule (même service qu'auparavant)
+  // QR code du matricule généré dans le navigateur (lot 7) : le matricule n'est plus envoyé à un service extérieur
   const matriculeQr = data?.matricule || data?.dormitoryInfo?.matricule;
-  const qrCodeUrl = matriculeQr
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${matriculeQr}`
-    : '';
+  const [qrCodeUrl, setQrCodeUrl] = useState('');
+  const [erreurPdf, setErreurPdf] = useState('');
+  useEffect(() => {
+    let actif = true;
+    if (matriculeQr) {
+      QRCode.toDataURL(matriculeQr, OPTIONS_QR)
+        .then((url) => { if (actif) setQrCodeUrl(url); })
+        .catch(() => { if (actif) setQrCodeUrl(''); });
+    }
+    return () => { actif = false; };
+  }, [matriculeQr]);
 
-  const handleDownloadPDF = () => {
-    if (data) {
-      PDFGenerator.generateRegistrationPDF(data, qrCodeUrl);
+  // Photo envoyée pendant l'inscription : imprimée sur le reçu (lue localement, sans nouvel appel)
+  const lirePhoto = () => new Promise((resolve) => {
+    const fichier = photo?.statut === 'envoyee' ? photo.fichier : null;
+    if (!fichier || typeof FileReader === 'undefined') { resolve(null); return; }
+    const lecteur = new FileReader();
+    lecteur.onload = () => resolve(typeof lecteur.result === 'string' ? lecteur.result : null);
+    lecteur.onerror = () => resolve(null);
+    lecteur.readAsDataURL(fichier);
+  });
+
+  const handleDownloadPDF = async () => {
+    if (!data) return;
+    setErreurPdf('');
+    try {
+      await PDFGenerator.generateRegistrationPDF(data, { photo: await lirePhoto() });
+    } catch {
+      setErreurPdf("Le reçu n'a pas pu être généré. Notez votre matricule et réessayez.");
     }
   };
 
@@ -119,7 +143,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
           <div className="qr-code-section">
             <div className="qr-code-container">
               {qrCodeUrl ? (
-                <img src={qrCodeUrl} alt="QR Code" className="qr-code-image" />
+                <img src={qrCodeUrl} alt={`QR code du matricule ${matriculeQr}`} className="qr-code-image" />
               ) : (
                 <div className="qr-code-placeholder">
                   <div className="spinner"></div>
@@ -173,7 +197,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
             <div className="info-row payment-row">
               <span className="info-label">Statut paiement</span>
               <span className="info-value status-badge status-paid">
-                ✓ Payé ({data.paymentInfo?.amount?.toLocaleString() || '1000'} FCFA)
+                ✓ Payé avec Wave{typeof data.paymentInfo?.amount === 'number' ? ` (${data.paymentInfo.amount.toLocaleString()} FCFA)` : ''}
               </span>
             </div>
           </div>
@@ -196,13 +220,15 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
         </div>
       </div>
 
+      {erreurPdf && <p className="rco-alerte rco-alerte-info" role="alert">{erreurPdf}</p>}
+
       <div className="confirmation-actions">
         <button 
           className="btn btn-primary btn-large"
           onClick={handleDownloadPDF}
         >
-          <span className="btn-icon">📄</span>
-          Télécharger ma fiche PDF
+          <span className="btn-icon" aria-hidden="true">📄</span>
+          Télécharger mon reçu (PDF)
         </button>
 
         <button 
@@ -223,11 +249,11 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
       <div className="contact-support">
         <p>Besoin d'aide ? Contactez-nous</p>
         <div className="support-contacts">
-          <a href="tel:+2250545844135" className="support-link">
-            📞 05 45 84 41 35
-          </a>
           <a href="tel:+2250142080537" className="support-link">
             📞 01 42 08 05 37
+          </a>
+          <a href="tel:+2250574416529" className="support-link">
+            📞 05 74 41 65 29
           </a>
           <a href="tel:+2250787944973" className="support-link">
             📞 07 87 94 49 73

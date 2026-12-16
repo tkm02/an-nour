@@ -14,7 +14,7 @@ const FAQs = () => {
     {
       icon: '💳',
       question: "Quels sont les modes de paiement acceptés ?",
-      answer: "Le paiement se fait via Wave Mobile Money. Après avoir rempli le formulaire d'inscription, vous serez redirigé vers Wave pour effectuer le paiement de manière sécurisée."
+      answer: "Le paiement se fait uniquement en ligne avec Wave. À la fin du formulaire, le bouton « Payer avec Wave » ouvre la page de paiement Wave ; votre inscription est confirmée automatiquement dès que Wave a reçu le paiement. Aucune capture d'écran n'est à envoyer."
     },
     {
       icon: '🏠',

@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import StandsPage from "./StandsPage";
 import * as service from "../services/stands";
+import { creerSessionWave, lireStatutPaiementWave } from "../services/paiementWave";
 import { ErreurApi } from "../utils/recensementCo/erreurs";
 import { ErreurPhoto } from "../utils/recensementCo/photo";
 import { compresserLogo } from "../utils/stands/logo";
@@ -11,6 +12,13 @@ jest.mock("../services/stands", () => ({
   chargerConfigurationStands: jest.fn(),
   envoyerDemandeStand: jest.fn(),
   envoyerLogoStand: jest.fn(),
+}));
+
+// Paiement Wave simulé (décision du 2026-12-14 : paiement à l'envoi, avant la validation)
+jest.mock("../services/paiementWave", () => ({
+  ...jest.requireActual("../services/paiementWave"),
+  creerSessionWave: jest.fn(),
+  lireStatutPaiementWave: jest.fn(),
 }));
 
 // Compression simulée (pas de canvas dans jsdom) : le fichier « compressé » est distinct du fichier choisi
@@ -33,7 +41,11 @@ const CONFIGURATION = {
   reglement_version: VERSION_REGLEMENT,
 };
 
-const REPONSE = { reference: "STAND-TEST26-ABC234", statut: "en_attente", jeton_logo: "jeton-logo", email_envoye: true };
+const REPONSE = { reference: "STAND-TEST26-ABC234", statut: "en_attente", jeton_logo: "jeton-logo", email_envoye: true,
+  jeton_paiement: "jeton-paiement-fictif", prix: 25000 };
+const SESSION = { statut: "ouvert", objet: "stand", reference: REPONSE.reference, montant: 25000,
+  wave_launch_url: "https://pay.wave.com/c/cos-fictif", expire_at: null };
+const PAYE = { objet: "stand", reference: REPONSE.reference, montant: 25000, statut: "paye", message: null };
 
 // Titulaire : libellé exact (« Nom et prénoms du second exposant » commence de la même façon)
 const NOM_TITULAIRE = /^Nom et prénoms\s*\*?$/;
@@ -43,7 +55,7 @@ const cliquer = (nom) => fireEvent.click(screen.getByRole("button", { name: nom 
 const choisirLogo = () => fireEvent.change(screen.getByLabelText("Fichier du logo"), { target: { files: [LOGO_CHOISI] } });
 
 const afficher = async () => {
-  render(<StandsPage />);
+  render(<StandsPage intervalleMs={20} />);
   await screen.findByRole("button", { name: "Continuer" });
 };
 
@@ -69,14 +81,33 @@ const allerAuReglement = async (offre = "grand") => {
   await screen.findByRole("heading", { name: "Règlement et envoi" });
 };
 
-const accepterEtEnvoyer = () => {
+const accepter = () => {
   fireEvent.click(screen.getByLabelText(/J'ai lu le règlement/));
   fireEvent.click(screen.getByLabelText(/J'accepte que les informations/));
-  cliquer("Envoyer ma demande");
 };
+
+const accepterEtPayer = () => {
+  accepter();
+  cliquer(/^Payer .* avec Wave$/);
+};
+
+// Paiement confirmé par l'API puis envoi de la demande (bouton grisé jusque-là)
+const accepterPayerEtEnvoyer = async () => {
+  accepterEtPayer();
+  const envoyer = screen.getByRole("button", { name: "Envoyer ma demande" });
+  await screen.findByText(/Paiement confirmé par Wave/);
+  await waitFor(() => expect(envoyer).toBeEnabled());
+  fireEvent.click(envoyer);
+};
+
+let onglet;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  onglet = { location: { href: "" }, closed: false, close: jest.fn(), opener: "x" };
+  window.open = jest.fn(() => onglet);
+  creerSessionWave.mockResolvedValue(SESSION);
+  lireStatutPaiementWave.mockResolvedValue(PAYE);
   service.chargerConfigurationStands.mockResolvedValue(CONFIGURATION);
   compresserLogo.mockResolvedValue(LOGO_COMPRESSE);
 });
@@ -125,7 +156,8 @@ test("étape 2 : règlement affiché en entier, acceptation obligatoire avant l'
   expect(screen.getByText(/Aucun remboursement/)).toBeInTheDocument();
   expect(screen.getByText(/Grand stand — 25\s000 FCFA/)).toBeInTheDocument();
 
-  cliquer("Envoyer ma demande");
+  expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+  cliquer(/^Payer .* avec Wave$/);
   expect(await screen.findByText(/Vous devez accepter le règlement/)).toBeInTheDocument();
   expect(screen.getByText(/Votre accord est nécessaire/)).toBeInTheDocument();
   expect(service.envoyerDemandeStand).not.toHaveBeenCalled();
@@ -140,9 +172,10 @@ test("grand stand envoyé : offre, exposants, versions, logo compressé ; prix n
   await screen.findByText(/Logo prêt/);
   cliquer("Continuer");
   await screen.findByRole("heading", { name: "Règlement et envoi" });
-  accepterEtEnvoyer();
+  await accepterPayerEtEnvoyer();
 
-  expect(await screen.findByText("STAND-TEST26-ABC234")).toBeInTheDocument();
+  expect(await screen.findByText(/enregistrée et payée/)).toBeInTheDocument();
+  expect(screen.getByText("STAND-TEST26-ABC234")).toBeInTheDocument();
   const corps = service.envoyerDemandeStand.mock.calls[0][0];
   expect(corps).toEqual(expect.objectContaining({
     offre: "grand", nom_prenoms: "Kone Awa Fictive", sexe: "F", exposant2_nom_prenoms: "Kone Mariam Fictive",
@@ -154,7 +187,10 @@ test("grand stand envoyé : offre, exposants, versions, logo compressé ; prix n
   expect(compresserLogo).toHaveBeenCalledWith(LOGO_CHOISI);
   expect(service.envoyerLogoStand).toHaveBeenCalledWith("jeton-logo", LOGO_COMPRESSE);
   expect(screen.getByText(/Grand stand \(25\s000 FCFA\)/)).toBeInTheDocument();
-  expect(screen.getByText(/paiement se fera après validation/)).toBeInTheDocument();
+  expect(screen.getByText(/Paiement Wave reçu/)).toBeInTheDocument();
+  expect(screen.getByText(/paiement vous sera remboursé/)).toBeInTheDocument();
+  expect(creerSessionWave).toHaveBeenCalledWith("jeton-paiement-fictif");
+  expect(onglet.location.href).toBe(SESSION.wave_launch_url);
   expect(screen.getByText(/logo a bien été reçu/)).toBeInTheDocument();
 });
 
@@ -164,8 +200,8 @@ test("petit stand : aucun second exposant envoyé, même saisi puis abandonné",
   fireEvent.click(screen.getByRole("radio", { name: /Grand stand/ }));
   saisir("Nom et prénoms du second exposant", "Kone Mariam Fictive");
   await allerAuReglement("petit");
-  accepterEtEnvoyer();
-  await screen.findByText("STAND-TEST26-ABC234");
+  await accepterPayerEtEnvoyer();
+  await screen.findByText(/enregistrée et payée/);
   expect(service.envoyerDemandeStand.mock.calls[0][0]).toEqual(expect.objectContaining({
     offre: "petit", exposant2_nom_prenoms: null, exposant2_sexe: null,
   }));
@@ -187,8 +223,10 @@ test("demande déjà existante pour ce numéro : message de l'API", async () => 
   }));
   await afficher();
   await allerAuReglement();
-  accepterEtEnvoyer();
+  accepterEtPayer();
   expect(await screen.findByText(/existe déjà pour ce numéro/)).toBeInTheDocument();
+  expect(creerSessionWave).not.toHaveBeenCalled();
+  expect(onglet.close).toHaveBeenCalled();
 });
 
 test("champ refusé par l'API : retour à la fiche avec l'erreur", async () => {
@@ -197,7 +235,7 @@ test("champ refusé par l'API : retour à la fiche avec l'erreur", async () => {
   }));
   await afficher();
   await allerAuReglement();
-  accepterEtEnvoyer();
+  accepterEtPayer();
   expect(await screen.findByRole("heading", { name: "Fiche de réservation" })).toBeInTheDocument();
   expect(screen.getByLabelText("Numéro de téléphone", { exact: false })).toHaveAttribute("aria-invalid", "true");
 });
@@ -206,11 +244,57 @@ test("formulaire expiré : configuration rechargée, réponses conservées", asy
   service.envoyerDemandeStand.mockRejectedValue(new ErreurApi("http", { status: 400, data: { detail: "Formulaire expiré" } }));
   await afficher();
   await allerAuReglement();
-  accepterEtEnvoyer();
+  accepterEtPayer();
   expect(await screen.findByText(/vos réponses sont conservées/)).toBeInTheDocument();
   await waitFor(() => expect(service.chargerConfigurationStands).toHaveBeenCalledTimes(2));
   cliquer("Retour à la fiche");
   expect(screen.getByLabelText(NOM_TITULAIRE)).toHaveValue("Kone Awa Fictive");
+});
+
+describe("paiement Wave à l'envoi (2026-12-14)", () => {
+  test("« Envoyer ma demande » reste grisé tant que l'API n'a pas confirmé le paiement", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    lireStatutPaiementWave.mockResolvedValue({ ...PAYE, statut: "en_attente" });
+    await afficher();
+    await allerAuReglement();
+    accepterEtPayer();
+    expect(await screen.findByText(/En attente de la confirmation de Wave/)).toBeInTheDocument();
+    expect(screen.getByText("STAND-TEST26-ABC234")).toBeInTheDocument();
+    const envoyer = screen.getByRole("button", { name: "Envoyer ma demande" });
+    expect(envoyer).toBeDisabled();
+    // Demande enregistrée : la fiche et les engagements ne sont plus modifiables
+    expect(screen.queryByRole("button", { name: "Modifier la fiche" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/J'ai lu le règlement/)).toBeDisabled();
+    await waitFor(() => expect(lireStatutPaiementWave.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(envoyer).toBeDisabled();
+    lireStatutPaiementWave.mockResolvedValue(PAYE);
+    await waitFor(() => expect(envoyer).toBeEnabled());
+  });
+
+  test("échec Wave : message, relance sans nouvelle demande", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    lireStatutPaiementWave.mockResolvedValue({ ...PAYE, statut: "echec", message: "Solde Wave insuffisant" });
+    await afficher();
+    await allerAuReglement();
+    accepterEtPayer();
+    expect(await screen.findByText("Solde Wave insuffisant")).toBeInTheDocument();
+    cliquer("Relancer le paiement");
+    await waitFor(() => expect(creerSessionWave).toHaveBeenCalledTimes(2));
+    expect(service.envoyerDemandeStand).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+  });
+
+  test("« Faire une autre demande » repart d'un formulaire vierge", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Faire une autre demande");
+    expect(await screen.findByRole("button", { name: "Continuer" })).toBeInTheDocument();
+    await allerAuReglement();
+    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Modifier la fiche" })).toBeInTheDocument();
+  });
 });
 
 describe("logo : même champ que la photo du recensement CO", () => {

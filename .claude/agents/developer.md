@@ -40,7 +40,7 @@ Baseline : voir `docs/TESTING.md` §2 (suite exécutable depuis la vague 1 de de
 - Les parcours écran restent « À valider manuellement » avec des étapes précises.
 
 ## Zones sensibles (ne pas modifier sans validation humaine explicite pour cette tâche)
-`src/components/Registration/StepPayment.jsx`, `src/utils/cloudinaryUpload.js`,
+`src/components/Registration/StepPayment.jsx`,
 `src/components/Registration/StepHealthInfo.jsx` (et toute donnée de santé collectée), `.env.example`,
 `package.json`/`package-lock.json`, `.github/workflows/*`.
 

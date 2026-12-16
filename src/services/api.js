@@ -11,15 +11,7 @@ import { API_URL } from '../config';
 export const chargerDortoirs = (sexe) =>
   axios.get(`${API_URL}/api/v1/registrations/dortoirs`, { params: { sexe } });
 
-/** POST /registrations/verify-receipt (multipart : file, expected_amount ; expected_amount aussi en paramètre) */
-export const verifierRecu = (formData, montantAttendu, onUploadProgress) =>
-  axios.post(`${API_URL}/api/v1/registrations/verify-receipt`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    params: { expected_amount: montantAttendu },
-    onUploadProgress,
-  });
-
-/** POST /registrations (charge construite par utils/inscription/reinscription.js) */
+/** POST /registrations (charge construite par utils/inscription/reinscription.js) → inscription + jeton_paiement */
 export const envoyerInscription = (charge) =>
   axios.post(`${API_URL}/api/v1/registrations`, charge, {
     headers: { 'Content-Type': 'application/json' },

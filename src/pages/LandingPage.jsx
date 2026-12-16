@@ -193,8 +193,8 @@ const LandingPage = () => {
             <div className="footer-section">
               <h4 className="footer-subtitle">Contact</h4>
               <ul className="footer-links">
-                <li>📞 05 45 84 41 35</li>
                 <li>📞 01 42 08 05 37</li>
+                <li>📞 05 74 41 65 29</li>
                 <li>📞 07 87 94 49 73</li>
                 <li>📍 {EDITION.lieu}</li>
                 <li>📅 {periodeCourte()}</li>

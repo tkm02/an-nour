@@ -1,350 +1,343 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import axios from 'axios';
-import { uploadToCloudinary } from '../../utils/cloudinaryUpload';
-import StepPayment from './StepPayment';
-import { CLE_INSCRIPTION } from '../../utils/inscription/stockage';
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import axios from "axios";
+import StepPayment from "./StepPayment";
+import { CLE_INSCRIPTION } from "../../utils/inscription/stockage";
+import { chargerConfigurationReinscription } from "../../services/inscription";
+import { creerSessionWave, lireStatutPaiementWave } from "../../services/paiementWave";
 
-// axios (ESM) et l'upload Cloudinary sont simulés : aucun appel réseau dans les tests
-jest.mock('axios', () => ({ __esModule: true, default: { post: jest.fn() } }));
-jest.mock('../../utils/cloudinaryUpload', () => ({ uploadToCloudinary: jest.fn() }));
+// axios (création de l'inscription) et les appels Wave de l'API sont simulés : aucun appel réseau
+jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn() } }));
+jest.mock("../../services/inscription", () => ({ chargerConfigurationReinscription: jest.fn() }));
+jest.mock("../../services/paiementWave", () => ({
+  ...jest.requireActual("../../services/paiementWave"),
+  creerSessionWave: jest.fn(),
+  lireStatutPaiementWave: jest.fn(),
+}));
 
 // Données fictives uniquement
 const DONNEES = {
   personalInfo: {
-    nom: 'TESTNOM',
-    prenom: 'Fictif',
-    sexe: 'M',
-    age: '17',
-    communeHabitation: 'Commune-Test',
-    niveauAcademique: 'Terminale',
-    contactParent: '0100000000',
-    contactSeminariste: '0700000000',
+    nom: "TESTNOM", prenom: "Fictif", sexe: "M", age: "17", communeHabitation: "Commune-Test",
+    niveauAcademique: "Terminale", contactParent: "0100000000", contactSeminariste: "0700000000",
   },
-  dormitoryInfo: { dortoir: 'Dortoir Test', dortoirCode: 'DT-TEST' },
-  healthInfo: { allergie: 'Allergie-fictive', antecedentMedical: 'Antecedent-fictif' },
+  dormitoryInfo: { dortoir: "Dortoir Test", dortoirCode: "DT-TEST" },
+  healthInfo: { allergie: "Arachide (fictif)", antecedentMedical: "Néant", consentementSante: true },
 };
+const JETON_PAIEMENT = "jeton-paiement-fictif-a-ne-pas-stocker";
+const INSCRIPTION = { id: "id-fictif", matricule: "AN26-TEST-001", jeton_paiement: JETON_PAIEMENT,
+  jeton_photo: "jeton-photo-fictif", photo_url: null };
+const SESSION = { statut: "ouvert", objet: "inscription", reference: "AN26-TEST-001", montant: 6000,
+  wave_launch_url: "https://pay.wave.com/c/cos-fictif", expire_at: null };
+const EN_ATTENTE = { objet: "inscription", reference: "AN26-TEST-001", montant: 6000, statut: "en_attente",
+  message: null };
+const PAYE = { ...EN_ATTENTE, statut: "paye" };
 
-const VERIFICATION_OK = {
-  isValid: true,
-  message: 'Reçu valide',
-  extractedData: { transactionId: 'TX-FICTIF-0001', amount: 7000 },
-};
+const erreurAxios = (status, detail) => Object.assign(new Error(`HTTP ${status}`), {
+  response: { status, data: { detail } },
+});
+const envoisInscription = () => axios.post.mock.calls.filter(([url]) => url.endsWith("/api/v1/registrations"));
 
-const REPONSE_INSCRIPTION = {
-  id: 'id-fictif',
-  matricule: 'MAT-FICTIF-001',
-  verification_token: 'jeton-fictif-a-ne-pas-journaliser',
-};
-
-let reponseInscription;
+let onglet;
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  window.open = jest.fn();
-  uploadToCloudinary.mockResolvedValue({
-    success: true,
-    url: 'https://res.cloudinary.com/demo/image/upload/recu-fictif.png',
-  });
-  reponseInscription = () => Promise.resolve({ data: REPONSE_INSCRIPTION });
-  axios.post.mockImplementation((url) => {
-    if (url.endsWith('/api/v1/registrations/verify-receipt')) {
-      return Promise.resolve({ data: VERIFICATION_OK });
-    }
-    if (url.endsWith('/api/v1/registrations')) {
-      return reponseInscription();
-    }
-    return Promise.reject(new Error(`URL inattendue : ${url}`));
-  });
+  onglet = { location: { href: "" }, closed: false, close: jest.fn(), opener: "x" };
+  window.open = jest.fn(() => onglet);
+  axios.post.mockReset();
+  axios.post.mockImplementation((url) =>
+    url.endsWith("/api/v1/registrations") ? Promise.resolve({ data: INSCRIPTION })
+      : Promise.reject(new Error(`URL inattendue : ${url}`)));
+  chargerConfigurationReinscription.mockReset();
+  chargerConfigurationReinscription.mockResolvedValue({ ouvert: true, jeton_formulaire: "jeton-formulaire-fictif" });
+  creerSessionWave.mockReset();
+  creerSessionWave.mockResolvedValue(SESSION);
+  lireStatutPaiementWave.mockReset();
+  lireStatutPaiementWave.mockResolvedValue(EN_ATTENTE);
+  jest.spyOn(console, "error");
+  jest.spyOn(console, "log");
 });
 
-// Amène l'étape jusqu'à l'état « completed » (paiement simulé, reçu vérifié et téléversé)
-async function allerJusquAuPaiementConfirme(onNext = jest.fn()) {
-  render(<StepPayment data={DONNEES} onNext={onNext} onPrevious={jest.fn()} />);
-
-  userEvent.click(screen.getByRole('button', { name: /payer 7.000 fcfa avec wave/i }));
-
-  const recu = new File(['recu'], 'recu-fictif.png', { type: 'image/png' });
-  userEvent.upload(screen.getByLabelText(/choisir une image/i), recu);
-
-  const confirmer = await screen.findByRole('button', { name: /confirmer le paiement/i });
-  await waitFor(() => expect(confirmer).toBeEnabled(), { timeout: 2000 });
-  userEvent.click(confirmer);
-
-  return screen.findByRole('button', { name: /continuer/i });
-}
-
-describe('StepPayment — journalisation (P-16)', () => {
-  const MARQUEURS_SENSIBLES = [
-    'TESTNOM',
-    'Allergie-fictive',
-    'Antecedent-fictif',
-    '0100000000',
-    'TX-FICTIF-0001',
-    'jeton-fictif-a-ne-pas-journaliser',
-  ];
-
-  function journalContientDesDonnees(spies) {
-    const contenu = spies
-      .flatMap((spy) => spy.mock.calls)
-      .map((args) => args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a) ?? String(a))).join(' '))
-      .join('\n');
-    return MARQUEURS_SENSIBLES.filter((m) => contenu.includes(m));
-  }
-
-  let spies;
-  beforeEach(() => {
-    spies = ['log', 'info', 'warn', 'error', 'debug'].map((m) => jest.spyOn(console, m).mockImplementation(() => {}));
-  });
-  afterEach(() => spies.forEach((spy) => spy.mockRestore()));
-
-  test("n'écrit ni la charge ni la réponse de l'API en console lors d'un envoi réussi", async () => {
-    const onNext = jest.fn();
-    const continuer = await allerJusquAuPaiementConfirme(onNext);
-    userEvent.click(continuer);
-
-    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
-    expect(journalContientDesDonnees(spies)).toEqual([]);
-  });
-
-  test("n'écrit pas l'erreur axios (qui contient la charge) en console lors d'un échec d'envoi", async () => {
-    reponseInscription = () =>
-      Promise.reject(
-        Object.assign(new Error('Request failed with status code 500'), {
-          config: { data: JSON.stringify(DONNEES) },
-          response: { status: 500, data: { detail: 'Erreur interne du serveur' } },
-        })
-      );
-    const continuer = await allerJusquAuPaiementConfirme();
-    userEvent.click(continuer);
-
-    await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(continuer).toBeEnabled());
-    expect(journalContientDesDonnees(spies)).toEqual([]);
-  });
+afterEach(() => {
+  // Aucune journalisation console de données d'inscription (P-16)
+  expect(console.log).not.toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
+  console.error.mockRestore();
+  console.log.mockRestore();
 });
 
-describe("StepPayment — échec de l'envoi final (P-23, P-17)", () => {
-  const appelsInscription = () =>
-    axios.post.mock.calls.filter(([url]) => url.endsWith('/api/v1/registrations'));
+const afficher = (props = {}) => {
+  const onNext = jest.fn();
+  const onPaiementConfirme = jest.fn();
+  render(<StepPayment data={DONNEES} onNext={onNext} onPrevious={jest.fn()} montant={6000}
+    onPaiementConfirme={onPaiementConfirme} intervalleMs={20} delaiMinimalMs={0} {...props} />);
+  return { onNext, onPaiementConfirme };
+};
 
-  test("affiche l'erreur de l'API et un bouton « Réessayer » après un échec", async () => {
-    reponseInscription = () =>
-      Promise.reject({ response: { status: 409, data: { detail: 'Le dortoir sélectionné est complet' } } });
-    const onNext = jest.fn();
-    const continuer = await allerJusquAuPaiementConfirme(onNext);
-    userEvent.click(continuer);
+const payer = () => fireEvent.click(screen.getByRole("button", { name: /payer 6 000 fcfa avec wave/i }));
 
-    const alerte = await screen.findByRole('alert');
-    expect(alerte).toHaveTextContent('Le dortoir sélectionné est complet');
-    expect(screen.getByRole('button', { name: /réessayer/i })).toBeEnabled();
+describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
+  it("n'affiche plus aucun envoi de reçu (capture) et annonce le montant de l'API", () => {
+    afficher();
+    expect(screen.queryByText(/capture/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/image/i)).not.toBeInTheDocument();
+    expect(screen.getByText("6 000 FCFA")).toBeInTheDocument();
+  });
+
+  it("crée l'inscription, ouvre Wave dans l'onglet ouvert au clic et attend la confirmation", async () => {
+    const { onNext } = afficher();
+    payer();
+    expect(window.open).toHaveBeenCalledWith("", "_blank");
+    expect(await screen.findByText(/En attente de la confirmation de Wave/)).toBeInTheDocument();
+    expect(onglet.location.href).toBe(SESSION.wave_launch_url);
+    expect(onglet.opener).toBeNull();
+    expect(creerSessionWave).toHaveBeenCalledWith(JETON_PAIEMENT);
+    expect(screen.getByText("AN26-TEST-001")).toBeInTheDocument();
+    // Statut « en_attente » : on reste sur l'étape
+    await waitFor(() => expect(lireStatutPaiementWave.mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  test('« Réessayer » relance l’envoi avec la même charge, sans nouveau paiement', async () => {
-    let tentative = 0;
-    reponseInscription = () => {
-      tentative += 1;
-      return tentative === 1
-        ? Promise.reject(new Error('Network Error'))
-        : Promise.resolve({ data: REPONSE_INSCRIPTION });
-    };
-    const onNext = jest.fn();
-    const continuer = await allerJusquAuPaiementConfirme(onNext);
-    userEvent.click(continuer);
-
-    const alerte = await screen.findByRole('alert');
-    expect(alerte).toHaveTextContent(/impossible de contacter le serveur/i);
-
-    userEvent.click(screen.getByRole('button', { name: /réessayer/i }));
-
-    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(appelsInscription()).toHaveLength(2);
-    expect(appelsInscription()[1][1]).toEqual(appelsInscription()[0][1]);
-    // Aucun nouveau paiement : Wave ouvert une seule fois, pas de retour à l'étape « Payer »
-    expect(window.open).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /payer .* avec wave/i })).not.toBeInTheDocument();
+  it("annonce la date limite de paiement seulement si l'API en donne une", async () => {
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(screen.queryByText(/expirera/)).not.toBeInTheDocument();
   });
 
-  test('une erreur 422 (detail tableau) est affichée en message lisible, sans plantage', async () => {
-    reponseInscription = () =>
-      Promise.reject({
-        response: {
-          status: 422,
-          data: { detail: [{ loc: ['body', 'personalInfo', 'age'], msg: 'Input should be a valid integer' }] },
-        },
-      });
-    const continuer = await allerJusquAuPaiementConfirme();
-    userEvent.click(continuer);
-
-    const alerte = await screen.findByRole('alert');
-    expect(alerte).toHaveTextContent(/certaines informations de l'inscription sont invalides/i);
-    expect(alerte).not.toHaveTextContent(/input should be/i);
-  });
-});
-
-describe('StepPayment — reçu accessible au clavier (P-25)', () => {
-  test('le champ du reçu est nommé, non masqué par display:none et atteint par Tab', () => {
-    render(<StepPayment data={DONNEES} onNext={jest.fn()} onPrevious={jest.fn()} />);
-    userEvent.click(screen.getByRole('button', { name: /payer 7.000 fcfa avec wave/i }));
-
-    const champ = screen.getByLabelText(/choisir une image/i);
-    expect(champ).toHaveAttribute('type', 'file');
-    expect(champ).not.toHaveStyle({ display: 'none' });
-
-    userEvent.tab();
-    expect(champ).toHaveFocus();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Réinscription (TAF lot 2) : stockage sans santé ni jeton, jeton envoyé, double clic, 409, session expirée
-// ---------------------------------------------------------------------------
-
-// Données fictives uniquement
-const DATA_REINSCRIPTION = {
-  personalInfo: {
-    nom: "Test",
-    prenom: "Ali",
-    sexe: "M",
-    age: "16",
-    contactParent: "0700000000",
-    contactSeminariste: "",
-    communeHabitation: "Cocody",
-    niveauAcademique: "2nde",
-  },
-  dormitoryInfo: { dortoir: "Dortoir de test", dortoirId: "D-TEST", dortoirCode: "D-TEST", matricule: "" },
-  healthInfo: { allergie: "Arachide (fictif)", antecedentMedical: "Néant", consentementSante: true },
-  paymentInfo: { status: "pending", amount: 7000 },
-};
-
-const REPONSE_VERIFICATION = {
-  data: { isValid: true, message: "Reçu valide", extractedData: { transactionId: "TX-FICTIF-1", amount: 6000 } },
-};
-const REPONSE_INSCRIPTION_LOT2 = { data: { id: "id-fictif", matricule: "AN26-TEST-001", qrCode: null, confirmedAt: null } };
-const erreurAxios = (status, detail) => Object.assign(new Error("HTTP"), { response: { status, data: { detail } } });
-
-/** Paiement Wave simulé, reçu vérifié puis téléversé : arrive à l'écran « Preuve reçue ». */
-const allerJusquAuContinuer = async (props = {}) => {
-  const onNext = jest.fn();
-  render(<StepPayment data={DATA_REINSCRIPTION} onNext={onNext} onPrevious={jest.fn()} {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: /avec Wave/ }));
-  const recu = new File(["recu"], "recu.png", { type: "image/png" });
-  fireEvent.change(screen.getByLabelText(/Cliquez pour choisir une image/), { target: { files: [recu] } });
-  const confirmer = await screen.findByRole("button", { name: /Confirmer le paiement/ });
-  await waitFor(() => expect(confirmer).toBeEnabled(), { timeout: 3000 });
-  fireEvent.click(confirmer);
-  await screen.findByText("Preuve reçue avec succès !");
-  return { onNext };
-};
-
-const envoisInscription = () => axios.post.mock.calls.filter(([url]) => url.endsWith("/api/v1/registrations"));
-
-describe("StepPayment — envoi final et réinscription (TAF lot 2)", () => {
-  beforeEach(() => {
-    jest.spyOn(console, "error");
-    jest.spyOn(console, "log");
-    axios.post.mockImplementation((url) =>
-      url.endsWith("/verify-receipt") ? Promise.resolve(REPONSE_VERIFICATION) : Promise.resolve(REPONSE_INSCRIPTION_LOT2)
-    );
-    uploadToCloudinary.mockResolvedValue({ success: true, url: "https://res.cloudinary.com/demo/recu.jpg", size: 1000 });
+  it("date limite : l'inscription expirera et la place sera libérée", async () => {
+    axios.post.mockResolvedValue({ data: { ...INSCRIPTION, paiement_limite_at: "2026-12-20T14:05:00" } });
+    afficher();
+    payer();
+    expect(await screen.findByText("20/12/2026 à 14 h 05")).toBeInTheDocument();
+    expect(screen.getByText(/votre place de dortoir sera libérée/)).toBeInTheDocument();
   });
 
-  afterEach(() => {
-    // Aucune journalisation console de données d'inscription (débogage retiré)
-    expect(console.log).not.toHaveBeenCalled();
-    expect(console.error).not.toHaveBeenCalled();
-    console.error.mockRestore();
-    console.log.mockRestore();
+  it("« Terminer l'inscription » reste grisé tant que l'API n'a pas répondu « paye »", async () => {
+    const { onNext, onPaiementConfirme } = afficher();
+    const terminer = () => screen.getByRole("button", { name: /terminer l'inscription/i });
+    expect(terminer()).toBeDisabled();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(terminer()).toBeDisabled();
+    fireEvent.click(terminer());
+    expect(onNext).not.toHaveBeenCalled();
+    lireStatutPaiementWave.mockResolvedValue(PAYE);
+    expect(await screen.findByText(/Paiement confirmé par Wave/)).toBeInTheDocument();
+    // Paiement confirmé : le bouton s'active, le passage à la confirmation se fait au clic
+    await waitFor(() => expect(terminer()).toBeEnabled());
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(terminer());
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onPaiementConfirme).toHaveBeenCalledWith(6000);
+    const stocke = JSON.parse(window.sessionStorage.getItem(CLE_INSCRIPTION));
+    expect(stocke).toMatchObject({ matricule: "AN26-TEST-001", paymentStatus: "verifie",
+      paymentInfo: { amount: 6000, methode: "wave" } });
   });
 
-  it("envoie la santé depuis la mémoire et ne l'écrit jamais dans le navigateur (parcours « Non » : sans jeton)", async () => {
-    const { onNext } = await allerJusquAuContinuer();
+  it("« J'ai payé : vérifier maintenant » interroge l'API", async () => {
+    const { onNext } = afficher({ intervalleMs: 60000 });
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    lireStatutPaiementWave.mockResolvedValue(PAYE);
+    fireEvent.click(screen.getByRole("button", { name: /vérifier maintenant/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /terminer l'inscription/i })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: /terminer l'inscription/i }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("échec chez Wave : message et relance possible, sans nouvelle inscription", async () => {
+    const { onNext } = afficher();
+    lireStatutPaiementWave.mockResolvedValue({ ...EN_ATTENTE, message: "Solde Wave insuffisant" });
+    payer();
+    expect(await screen.findByText("Solde Wave insuffisant")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /relancer le paiement/i }));
+    await waitFor(() => expect(creerSessionWave).toHaveBeenCalledTimes(2));
+    expect(envoisInscription()).toHaveLength(1);
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("session expirée : message dédié", async () => {
+    afficher();
+    lireStatutPaiementWave.mockResolvedValue({ ...EN_ATTENTE, statut: "expire" });
+    payer();
+    expect(await screen.findByText(/La session de paiement a expiré/)).toBeInTheDocument();
+  });
+
+  it("onglet bloqué par le navigateur : lien d'ouverture affiché", async () => {
+    window.open = jest.fn(() => null);
+    afficher();
+    payer();
+    const lien = await screen.findByRole("link", { name: /ouverture automatique bloquée/i });
+    expect(lien).toHaveAttribute("href", SESSION.wave_launch_url);
+    expect(lien).toHaveAttribute("target", "_blank");
+    expect(lien).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("déjà payé (session) : paiement confirmé immédiatement et onglet refermé", async () => {
+    creerSessionWave.mockResolvedValue({ ...SESSION, statut: "paye", wave_launch_url: null });
+    const { onNext } = afficher();
+    payer();
+    await waitFor(() => expect(screen.getByRole("button", { name: /terminer l'inscription/i })).toBeEnabled());
+    expect(onglet.close).toHaveBeenCalled();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("Wave indisponible : message, inscription conservée et relance sans nouvel envoi", async () => {
+    creerSessionWave.mockRejectedValueOnce({ type: "http", status: 502,
+      data: { detail: "Le paiement en ligne est momentanément indisponible, veuillez réessayer plus tard" } });
+    afficher();
+    payer();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/momentanément indisponible/);
+    expect(onglet.close).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /relancer le paiement/i }));
+    expect(await screen.findByText(/Rouvrir la page de paiement Wave/)).toBeInTheDocument();
+    expect(envoisInscription()).toHaveLength(1);
+  });
+
+  it("double clic : une seule inscription et une seule session", async () => {
+    let terminer;
+    axios.post.mockImplementationOnce(() => new Promise((resolve) => (terminer = resolve)));
+    afficher();
+    payer();
+    fireEvent.click(screen.getByRole("button", { name: /préparation du paiement/i }));
+    // L'envoi attend d'abord le jeton du formulaire
+    await waitFor(() => expect(terminer).toBeDefined());
+    terminer({ data: INSCRIPTION });
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(envoisInscription()).toHaveLength(1);
+    expect(creerSessionWave).toHaveBeenCalledTimes(1);
+  });
+
+  it("ni le jeton de paiement ni la santé ne sont écrits dans le navigateur ; pas de paymentInfo envoyé", async () => {
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
     const stocke = window.sessionStorage.getItem(CLE_INSCRIPTION);
-    expect(stocke).not.toMatch(/Arachide|healthInfo/);
+    expect(stocke).not.toMatch(/jeton|Arachide|healthInfo/);
     expect(window.localStorage.getItem(CLE_INSCRIPTION)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    await waitFor(() => expect(onNext).toHaveBeenCalled());
     const corps = envoisInscription()[0][1];
-    expect(corps.healthInfo).toEqual({
-      allergie: "Arachide (fictif)", antecedentMedical: "Néant", consentementSante: true,
-    });
-    expect(corps.paymentInfo).toEqual({
-      transactionId: "TX-FICTIF-1",
-      receiptUrl: "https://res.cloudinary.com/demo/recu.jpg",
-      amount: 6000,
-    });
-    expect(corps).not.toHaveProperty("reinscription");
-    expect(JSON.parse(window.sessionStorage.getItem(CLE_INSCRIPTION)).matricule).toBe("AN26-TEST-001");
+    expect(corps).not.toHaveProperty("paymentInfo");
+    expect(corps.healthInfo).toEqual({ allergie: "Arachide (fictif)", antecedentMedical: "Néant",
+      consentementSante: true });
+  });
+
+  it("« Précédent » disparaît une fois l'inscription créée", async () => {
+    afficher();
+    expect(screen.getByRole("button", { name: /précédent/i })).toBeInTheDocument();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(screen.queryByRole("button", { name: /précédent/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("StepPayment — anti-robot de l'inscription", () => {
+  const REFUS = "Formulaire expiré ou envoyé trop vite, veuillez réessayer";
+
+  it("envoie le jeton du formulaire, sans le stocker ; champ piège absent s'il est vide", async () => {
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    const corps = envoisInscription()[0][1];
+    expect(corps.jeton_formulaire).toBe("jeton-formulaire-fictif");
+    expect(corps).not.toHaveProperty("site_web");
+    expect(window.sessionStorage.getItem(CLE_INSCRIPTION)).not.toMatch(/jeton-formulaire/);
+  });
+
+  it("attend le délai minimal avant l'envoi", async () => {
+    afficher({ delaiMinimalMs: 300 });
+    payer();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(envoisInscription()).toHaveLength(0);
+    await waitFor(() => expect(envoisInscription()).toHaveLength(1));
+    await screen.findByText(/En attente de la confirmation de Wave/);
+  });
+
+  it("jeton refusé : renouvelé, un seul nouvel essai", async () => {
+    axios.post.mockRejectedValueOnce(erreurAxios(400, REFUS));
+    chargerConfigurationReinscription.mockResolvedValueOnce({ ouvert: true, jeton_formulaire: "jeton-ancien" })
+      .mockResolvedValue({ ouvert: true, jeton_formulaire: "jeton-neuf" });
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(envoisInscription().map(([, corps]) => corps.jeton_formulaire)).toEqual(["jeton-ancien", "jeton-neuf"]);
+  });
+
+  it("jeton refusé deux fois : message, pas de boucle", async () => {
+    axios.post.mockRejectedValue(erreurAxios(400, REFUS));
+    afficher();
+    payer();
+    expect(await screen.findByRole("alert")).toHaveTextContent(REFUS);
+    expect(envoisInscription()).toHaveLength(2);
+  });
+
+  it("jeton indisponible : l'inscription est envoyée sans jeton (l'API décide)", async () => {
+    chargerConfigurationReinscription.mockRejectedValue(new Error("réseau"));
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(envoisInscription()[0][1]).not.toHaveProperty("jeton_formulaire");
+  });
+});
+
+describe("StepPayment — erreurs de création et réinscription (TAF lot 2)", () => {
+  it("erreur de l'API : message lisible, onglet refermé, aucun paiement lancé", async () => {
+    axios.post.mockRejectedValueOnce(erreurAxios(503, "Inscription momentanément impossible, veuillez réessayer"));
+    const { onNext } = afficher();
+    payer();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Inscription momentanément impossible");
+    expect(onglet.close).toHaveBeenCalled();
+    expect(creerSessionWave).not.toHaveBeenCalled();
+    expect(onNext).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /payer 6 000 fcfa/i })).toBeEnabled();
+  });
+
+  it("une erreur 422 (detail tableau) est affichée en message lisible", async () => {
+    axios.post.mockRejectedValueOnce(erreurAxios(422, [{ loc: ["body"], msg: "x" }]));
+    afficher();
+    payer();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/informations de l'inscription sont invalides/);
   });
 
   it("parcours « Oui » : envoie reinscription: {jeton} sans jamais le stocker", async () => {
-    const { onNext } = await allerJusquAuContinuer({ jetonReinscription: "jeton-reinscription-fictif" });
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    await waitFor(() => expect(onNext).toHaveBeenCalled());
+    afficher({ jetonReinscription: "jeton-reinscription-fictif" });
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
     expect(envoisInscription()[0][1].reinscription).toEqual({ jeton: "jeton-reinscription-fictif" });
     expect(window.sessionStorage.getItem(CLE_INSCRIPTION)).not.toMatch(/jeton/);
   });
 
-  it("double clic sur « Continuer » : un seul envoi de l'inscription", async () => {
-    const { onNext } = await allerJusquAuContinuer();
-    let terminer;
-    axios.post.mockImplementationOnce(() => new Promise((resolve) => (terminer = resolve)));
-    const bouton = screen.getByRole("button", { name: /Continuer/ });
-    fireEvent.click(bouton);
-    fireEvent.click(bouton);
-    expect(envoisInscription()).toHaveLength(1);
-    terminer(REPONSE_INSCRIPTION_LOT2);
-    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
-  });
-
-  it("409 « déjà inscrit » : message affiché, pas de confirmation", async () => {
-    const { onNext } = await allerJusquAuContinuer({ jetonReinscription: "jeton-reinscription-fictif" });
+  it("409 « déjà inscrit » : message affiché, pas de paiement", async () => {
     axios.post.mockRejectedValueOnce(erreurAxios(409, "Vous êtes déjà inscrit(e) pour cette édition"));
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
+    afficher({ jetonReinscription: "jeton-reinscription-fictif" });
+    payer();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Vous êtes déjà inscrit(e) pour cette édition Si vous avez déjà payé, contactez l'administration avec votre reçu."
+      "Vous êtes déjà inscrit(e) pour cette édition Pour toute question sur votre paiement, contactez l'administration."
     );
-    expect(onNext).not.toHaveBeenCalled();
+    expect(creerSessionWave).not.toHaveBeenCalled();
   });
 
-  it("400 session expirée : nouvelle recherche automatique puis un seul nouvel essai avec le nouveau jeton", async () => {
+  it("400 session expirée : nouvelle recherche automatique puis un seul nouvel essai", async () => {
     const onRenouvelerReinscription = jest.fn().mockResolvedValue("jeton-renouvele-fictif");
-    const { onNext } = await allerJusquAuContinuer({
-      jetonReinscription: "jeton-expire-fictif",
-      onRenouvelerReinscription,
-    });
     axios.post.mockRejectedValueOnce(erreurAxios(400, "Session expirée, veuillez recommencer la recherche"));
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    await waitFor(() => expect(onNext).toHaveBeenCalled());
-    expect(onRenouvelerReinscription).toHaveBeenCalledTimes(1);
+    afficher({ jetonReinscription: "jeton-expire-fictif", onRenouvelerReinscription });
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
     const envois = envoisInscription();
     expect(envois).toHaveLength(2);
-    expect(envois[0][1].reinscription).toEqual({ jeton: "jeton-expire-fictif" });
     expect(envois[1][1].reinscription).toEqual({ jeton: "jeton-renouvele-fictif" });
   });
 
-  it("400 session expirée et renouvellement impossible : paiement conservé, message et nouvel essai possible", async () => {
+  it("400 session expirée et renouvellement impossible : message, nouvel essai possible", async () => {
     const onRenouvelerReinscription = jest.fn().mockRejectedValue(new Error("réseau"));
-    const { onNext } = await allerJusquAuContinuer({
-      jetonReinscription: "jeton-expire-fictif",
-      onRenouvelerReinscription,
-    });
     axios.post.mockRejectedValueOnce(erreurAxios(400, "Session expirée, veuillez recommencer la recherche"));
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Votre paiement est conservé/);
-    expect(onNext).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Continuer/ })).toBeEnabled();
+    afficher({ jetonReinscription: "jeton-expire-fictif", onRenouvelerReinscription });
+    payer();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(creerSessionWave).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /payer 6 000 fcfa/i })).toBeEnabled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Photo d'identité (2026-11-27) : reprise de la photo de l'an dernier dans le corps, envoi après la création,
-// un échec de la photo n'empêche jamais la confirmation
-// ---------------------------------------------------------------------------
 
 describe("StepPayment — photo d'identité", () => {
   const PHOTO_PRECEDENTE = {
@@ -355,43 +348,30 @@ describe("StepPayment — photo d'identité", () => {
     consentement: true,
   };
 
-  beforeEach(() => {
-    axios.post.mockImplementation((url) =>
-      url.endsWith("/verify-receipt")
-        ? Promise.resolve(REPONSE_VERIFICATION)
-        : Promise.resolve({ data: { ...REPONSE_INSCRIPTION_LOT2.data, jeton_photo: "jeton-photo-fictif",
-          photo_url: null } })
-    );
-    uploadToCloudinary.mockResolvedValue({ success: true, url: "https://res.cloudinary.com/demo/recu.jpg", size: 1000 });
-  });
-
   it("photo de l'an dernier retenue : reprendre_photo et consentement envoyés avec le jeton", async () => {
-    const { onNext } = await allerJusquAuContinuer({ jetonReinscription: "jeton-reinscription-fictif",
-      photo: PHOTO_PRECEDENTE });
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    await waitFor(() => expect(onNext).toHaveBeenCalled());
+    afficher({ jetonReinscription: "jeton-reinscription-fictif", photo: PHOTO_PRECEDENTE });
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
     expect(envoisInscription()[0][1].reinscription).toEqual({
       jeton: "jeton-reinscription-fictif", reprendre_photo: true, consentement_photo: true,
     });
   });
 
-  it("nouvelle photo : onPhotoApresCreation reçoit « a_envoyer » et la réponse (jeton photo), puis confirmation", async () => {
+  it("nouvelle photo : envoyée dès la création (jeton photo), sans bloquer le paiement", async () => {
     const onPhotoApresCreation = jest.fn().mockResolvedValue(undefined);
-    const { onNext } = await allerJusquAuContinuer({ photo: PHOTO_NOUVELLE, onPhotoApresCreation });
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
-    expect(onPhotoApresCreation).toHaveBeenCalledWith("a_envoyer", expect.objectContaining({ jeton_photo: "jeton-photo-fictif" }));
-    expect(envoisInscription()[0][1]).not.toHaveProperty("reinscription");
-    // Ni la photo ni son jeton dans le stockage du navigateur
+    afficher({ photo: PHOTO_NOUVELLE, onPhotoApresCreation });
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(onPhotoApresCreation).toHaveBeenCalledWith("a_envoyer",
+      expect.objectContaining({ jeton_photo: "jeton-photo-fictif" }));
     expect(window.sessionStorage.getItem(CLE_INSCRIPTION)).not.toMatch(/jeton-photo|photo\.jpg/);
   });
 
-  it("échec de la photo : l'inscription est quand même confirmée, aucun nouvel envoi de l'inscription", async () => {
+  it("échec de la photo : le paiement continue normalement", async () => {
     const onPhotoApresCreation = jest.fn().mockRejectedValue(new Error("réseau"));
-    const { onNext } = await allerJusquAuContinuer({ photo: PHOTO_NOUVELLE, onPhotoApresCreation });
-    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
-    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
-    expect(envoisInscription()).toHaveLength(1);
+    afficher({ photo: PHOTO_NOUVELLE, onPhotoApresCreation });
+    payer();
+    expect(await screen.findByText(/En attente de la confirmation de Wave/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

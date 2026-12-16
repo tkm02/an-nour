@@ -25,7 +25,7 @@ Stack réelle : Create React App (`react-scripts` 5.0.1) · React 19.2 · React 
 - Couleurs via les tokens de `docs/DESIGN_SYSTEM.md`, jamais de nouvelle couleur en dur ; textes en français.
 
 ## Zones sensibles (toute tâche qui les touche est signalée « validation humaine obligatoire »)
-`src/components/Registration/StepPayment.jsx`, `src/utils/cloudinaryUpload.js`,
+`src/components/Registration/StepPayment.jsx`,
 `src/components/Registration/StepHealthInfo.jsx` (et toute donnée de santé collectée), `.env.example`,
 `package.json`/`package-lock.json`, `.github/workflows/*`.
 

@@ -16,7 +16,7 @@ const afficher = (element) => {
   return router;
 };
 
-test('section : deux offres avec prix et contenu, étapes, paiement après validation', () => {
+test('section : deux offres avec prix et contenu, étapes, paiement Wave à l\'envoi', () => {
   afficher(<StandsSection />);
   const section = screen.getByRole('region', { name: 'Exposez au séminaire' });
   expect(section).toHaveAttribute('id', 'stands');
@@ -29,7 +29,7 @@ test('section : deux offres avec prix et contenu, étapes, paiement après valid
   expect(grand).toHaveTextContent('2 diplômes de participation');
   expect(grand).toHaveTextContent("Jusqu'à 3 gérants sur le stand");
   expect(within(section).getByText(/Acceptez le règlement/)).toBeInTheDocument();
-  expect(within(section).getByText(/Paiement après validation/)).toBeInTheDocument();
+  expect(within(section).getByText(/Paiement en ligne avec Wave à l'envoi/)).toBeInTheDocument();
 });
 
 test('section : le bouton ouvre la fiche de réservation', async () => {
