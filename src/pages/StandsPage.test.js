@@ -8,6 +8,7 @@ import { ErreurApi } from "../utils/recensementCo/erreurs";
 import { ErreurPhoto } from "../utils/recensementCo/photo";
 import { compresserLogo } from "../utils/stands/logo";
 import { VERSION_CONSENTEMENT, VERSION_REGLEMENT } from "../utils/stands/textes";
+import PDFGenerator from "../components/PDFGenerator";
 
 jest.mock("../services/stands", () => ({
   chargerConfigurationStands: jest.fn(),
@@ -21,6 +22,9 @@ jest.mock("../services/paiementWave", () => ({
   creerSessionWave: jest.fn(),
   lireStatutPaiementWave: jest.fn(),
 }));
+
+// Reçu de paiement simulé (jsPDF non exécuté ici ; contenu testé dans PDFGenerator.test.js)
+jest.mock("../components/PDFGenerator", () => ({ __esModule: true, default: { generateStandReceiptPDF: jest.fn() } }));
 
 // Compression simulée (pas de canvas dans jsdom) : le fichier « compressé » est distinct du fichier choisi
 jest.mock("../utils/stands/logo", () => ({ compresserLogo: jest.fn() }));
@@ -92,13 +96,10 @@ const accepterEtPayer = () => {
   cliquer(/^Payer .* avec Wave$/);
 };
 
-// Paiement confirmé par l'API puis envoi de la demande (bouton grisé jusque-là)
+// Paiement confirmé par l'API : la demande s'affiche d'elle-même comme envoyée, avec son reçu (2026-12-17)
 const accepterPayerEtEnvoyer = async () => {
   accepterEtPayer();
-  const envoyer = screen.getByRole("button", { name: "Envoyer ma demande" });
-  await screen.findByText(/Paiement confirmé par Wave/);
-  await waitFor(() => expect(envoyer).toBeEnabled());
-  fireEvent.click(envoyer);
+  await screen.findByText(/enregistrée et payée/);
 };
 
 let onglet;
@@ -157,7 +158,7 @@ test("étape 2 : règlement affiché en entier, acceptation obligatoire avant l'
   expect(screen.getByText(/Aucun remboursement/)).toBeInTheDocument();
   expect(screen.getByText(/Grand stand — 25\s000 FCFA/)).toBeInTheDocument();
 
-  expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Envoyer ma demande" })).not.toBeInTheDocument();
   cliquer(/^Payer .* avec Wave$/);
   expect(await screen.findByText(/Vous devez accepter le règlement/)).toBeInTheDocument();
   expect(screen.getByText(/Votre accord est nécessaire/)).toBeInTheDocument();
@@ -253,7 +254,7 @@ test("formulaire expiré : configuration rechargée, réponses conservées", asy
 });
 
 describe("paiement Wave à l'envoi (2026-12-14)", () => {
-  test("« Envoyer ma demande » reste grisé tant que l'API n'a pas confirmé le paiement", async () => {
+  test("demande affichée comme envoyée dès que l'API confirme le paiement, jamais avant (2026-12-17)", async () => {
     service.envoyerDemandeStand.mockResolvedValue(REPONSE);
     lireStatutPaiementWave.mockResolvedValue({ ...PAYE, statut: "en_attente" });
     await afficher();
@@ -261,15 +262,37 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     accepterEtPayer();
     expect(await screen.findByText(/En attente de la confirmation de Wave/)).toBeInTheDocument();
     expect(screen.getByText("STAND-TEST26-ABC234")).toBeInTheDocument();
-    const envoyer = screen.getByRole("button", { name: "Envoyer ma demande" });
-    expect(envoyer).toBeDisabled();
     // Demande enregistrée : la fiche et les engagements ne sont plus modifiables
     expect(screen.queryByRole("button", { name: "Modifier la fiche" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retour à la fiche" })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/J'ai lu le règlement/)).toBeDisabled();
     await waitFor(() => expect(lireStatutPaiementWave.mock.calls.length).toBeGreaterThanOrEqual(2));
-    expect(envoyer).toBeDisabled();
+    expect(screen.queryByText(/enregistrée et payée/)).not.toBeInTheDocument();
     lireStatutPaiementWave.mockResolvedValue(PAYE);
-    await waitFor(() => expect(envoyer).toBeEnabled());
+    expect(await screen.findByText(/enregistrée et payée/)).toBeInTheDocument();
+  });
+
+  test("reçu de paiement téléchargeable : référence, entreprise, offre, montant et exposants", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Télécharger le reçu de paiement (PDF)");
+    await waitFor(() => expect(PDFGenerator.generateStandReceiptPDF).toHaveBeenCalledWith({
+      reference: "STAND-TEST26-ABC234", entreprise: "Délices Fictifs", offre: "Grand stand", montant: 25000,
+      statut: "en_attente", exposants: ["Kone Awa Fictive", "Kone Mariam Fictive"],
+    }));
+  });
+
+  test("reçu impossible à produire : message, la demande reste affichée", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    PDFGenerator.generateStandReceiptPDF.mockRejectedValue(new Error("pdf"));
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Télécharger le reçu de paiement (PDF)");
+    expect(await screen.findByText(/Le reçu n'a pas pu être généré/)).toBeInTheDocument();
+    expect(screen.getByText(/enregistrée et payée/)).toBeInTheDocument();
   });
 
   test("échec Wave : message, relance sans nouvelle demande", async () => {
@@ -282,7 +305,7 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     cliquer("Relancer le paiement");
     await waitFor(() => expect(creerSessionWave).toHaveBeenCalledTimes(2));
     expect(service.envoyerDemandeStand).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+    expect(screen.queryByText(/enregistrée et payée/)).not.toBeInTheDocument();
   });
 
   test("« Faire une autre demande » repart d'un formulaire vierge", async () => {
@@ -293,7 +316,7 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     cliquer("Faire une autre demande");
     expect(await screen.findByRole("button", { name: "Continuer" })).toBeInTheDocument();
     await allerAuReglement();
-    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Payer .* avec Wave$/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Modifier la fiche" })).toBeInTheDocument();
   });
 });

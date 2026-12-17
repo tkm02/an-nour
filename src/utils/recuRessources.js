@@ -1,5 +1,6 @@
 // Ressources du reçu PDF chargées dans le navigateur : polices de la charte (fichiers du site, aucun service
-// extérieur) et photo recadrée au format du cadre. Un échec ne bloque jamais le reçu.
+// extérieur), photo recadrée au format du cadre et, sans photo, avatar gris selon le sexe. Un échec ne bloque jamais
+// le reçu.
 
 const POLICES = {
   "PlusJakartaSans-Regular.ttf": "normal",
@@ -35,10 +36,21 @@ export const ajouterPolices = async (doc) => {
   }
 };
 
-/** Photo (data URL) recadrée au centre, sans déformation, en JPEG `l` × `h` px ; null si elle est illisible. */
-export const recadrerPhoto = (dataUrl, l = 400, h = 513) =>
+// Délai maximal de chargement d'une image : au-delà, le reçu est produit sans elle
+const DELAI_IMAGE_MS = 8000;
+
+/**
+ * Image (data URL ou adresse du site) recadrée au centre, sans déformation, en JPEG `l` × `h` px sur le fond `fond`
+ * (zones transparentes) ; null si elle est illisible ou trop longue à charger.
+ */
+export const recadrerPhoto = (source, l = 400, h = 513, fond = "#FFFFFF") =>
   new Promise((resolve) => {
     const image = new Image();
+    const minuterie = setTimeout(() => resolve(null), DELAI_IMAGE_MS);
+    const terminer = (valeur) => {
+      clearTimeout(minuterie);
+      resolve(valeur);
+    };
     image.onload = () => {
       try {
         const canvas = document.createElement("canvas");
@@ -47,17 +59,32 @@ export const recadrerPhoto = (dataUrl, l = 400, h = 513) =>
         const ctx = canvas.getContext("2d");
         const k = Math.max(l / image.naturalWidth, h / image.naturalHeight);
         const [li, hi] = [image.naturalWidth * k, image.naturalHeight * k];
-        ctx.fillStyle = "#FFFFFF";
+        ctx.fillStyle = fond;
         ctx.fillRect(0, 0, l, h);
         ctx.drawImage(image, (l - li) / 2, (h - hi) / 2, li, hi);
-        resolve(canvas.toDataURL("image/jpeg", 0.85));
+        terminer(canvas.toDataURL("image/jpeg", 0.85));
       } catch {
-        resolve(null);
+        terminer(null);
       }
     };
-    image.onerror = () => resolve(null);
-    image.src = dataUrl;
+    image.onerror = () => terminer(null);
+    image.src = source;
   });
+
+// Avatars gris des impressions (décision du 2026-12-13 ; les avatars bleus restent pour les écrans du site), copies
+// des fichiers du back-office (public/avatars, 600 px)
+const AVATARS_RECU = { M: "avatar-homme-gris.png", F: "avatar-femme-gris.png" };
+
+/** Adresse de l'avatar gris du sexe "M" ou "F" ; null pour une autre valeur (le cadre garde son texte). */
+export const adresseAvatarRecu = (sexe) =>
+  AVATARS_RECU[sexe] ? `${process.env.PUBLIC_URL || ""}/avatars/${AVATARS_RECU[sexe]}` : null;
+
+/** Avatar par défaut du reçu, au format du cadre photo, sur le fond clair du cadre (FOND de PDFGenerator) ; null
+ * s'il ne peut pas être chargé. */
+export const avatarRecu = (sexe, fond = "#F4F6F8") => {
+  const adresse = adresseAvatarRecu(sexe);
+  return adresse ? recadrerPhoto(adresse, 400, 513, fond) : Promise.resolve(null);
+};
 
 /** Lignes d'un texte sur `max` lignes au plus ; la dernière finit par « … » si le texte ne tient pas. */
 export const lignesDe = (doc, texte, largeur, max) => {

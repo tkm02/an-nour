@@ -2,16 +2,23 @@
 // Page de retour après le paiement Wave (success_url / error_url des sessions, ?j=<jeton de paiement>[&echec=1]).
 // Elle ne fait que LIRE le statut auprès de l'API (qui relit la session chez Wave) : elle ne déclare jamais un
 // paiement réussi d'elle-même. Aucune donnée personnelle affichée (matricule ou référence du stand seulement).
+// Paiement confirmé (2026-12-17) : l'onglet du formulaire de la même référence est prévenu (canal entre onglets,
+// src/services/paiementWave.js) ; s'il répond, cette page se ferme pour y ramener (inscription validée et reçu). Sinon
+// elle reste ouverte avec ses consignes ; pour un stand, le reçu de paiement se télécharge aussi ici (GET
+// /stands/paiement : référence, entreprise, offre, sans coordonnées).
 // Contrat : dépôt Backend, docs/features/PAIEMENT_WAVE.md.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import EntetePublic from "../components/Commun/EntetePublic";
+import PDFGenerator from "../components/PDFGenerator";
 import {
   creerSessionWave,
   formaterMontant,
   INTERVALLE_STATUT_MS,
+  lireInformationsPaiementStand,
   lireStatutPaiementWave,
   messageErreurPaiement,
+  signalerPaiementConfirme,
 } from "../services/paiementWave";
 import "./RecensementCoPage.css";
 
@@ -21,6 +28,9 @@ const PaiementRetourPage = ({
   intervalleMs = INTERVALLE_STATUT_MS,
   essaisMax = 30,
   naviguer = (url) => window.location.assign(url),
+  // Fermeture de l'onglet : refusée par le navigateur s'il n'a pas été ouvert par le site (la page reste alors affichée)
+  fermerOnglet = () => window.close(),
+  delaiFermetureMs = 1500,
 }) => {
   const [parametres] = useSearchParams();
   const jeton = parametres.get("j") || "";
@@ -29,6 +39,8 @@ const PaiementRetourPage = ({
   const [attenteLongue, setAttenteLongue] = useState(false);
   const [relance, setRelance] = useState({ enCours: false, erreur: "" });
   const essais = useRef(0);
+  const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+  const [recu, setRecu] = useState({ enCours: false, erreur: "" });
 
   const lire = useCallback(async () => {
     try {
@@ -65,6 +77,40 @@ const PaiementRetourPage = ({
       clearTimeout(minuterie);
     };
   }, [jeton, lire, retourEchec, intervalleMs, essaisMax]);
+
+  // Paiement confirmé : prévenir l'onglet du formulaire ; s'il répond, fermer cet onglet pour y revenir
+  const referencePayee = etat.donnees?.statut === "paye" ? etat.donnees.reference : null;
+  const fermeture = useRef({ fermerOnglet, delaiFermetureMs });
+  fermeture.current = { fermerOnglet, delaiFermetureMs };
+  useEffect(() => {
+    if (!referencePayee) return undefined;
+    let minuterie = null;
+    const fermerCanal = signalerPaiementConfirme(referencePayee, () => {
+      if (minuterie) return;
+      setFormulaireOuvert(true);
+      minuterie = setTimeout(() => fermeture.current.fermerOnglet(), fermeture.current.delaiFermetureMs);
+    });
+    return () => {
+      fermerCanal();
+      clearTimeout(minuterie);
+    };
+  }, [referencePayee]);
+
+  // Reçu de paiement d'un stand, depuis cette page (onglet du formulaire fermé ou paiement par le lien personnel)
+  const telechargerRecuStand = async () => {
+    setRecu({ enCours: true, erreur: "" });
+    try {
+      const stand = await lireInformationsPaiementStand(jeton);
+      await PDFGenerator.generateStandReceiptPDF({
+        reference: stand.reference, entreprise: stand.entreprise, offre: stand.offre,
+        montant: etat.donnees?.montant ?? stand.prix, statut: stand.statut, stands: stand.stands,
+      });
+      setRecu({ enCours: false, erreur: "" });
+    } catch (erreur) {
+      setRecu({ enCours: false,
+        erreur: messageErreurPaiement(erreur, "Le reçu n'a pas pu être généré. Notez votre référence et réessayez.") });
+    }
+  };
 
   const relancer = async () => {
     setRelance({ enCours: true, erreur: "" });
@@ -112,23 +158,37 @@ const PaiementRetourPage = ({
           {estStand ? (
             <p>
               Le paiement de votre demande de stand (référence <strong>{donnees.reference}</strong>,{" "}
-              {formaterMontant(donnees.montant)}) est bien reçu. Retournez sur l'onglet du formulaire pour envoyer
-              votre demande ; si vous l'avez fermé, elle est déjà enregistrée et sera étudiée par l'organisation.
+              {formaterMontant(donnees.montant)}) est bien reçu. Votre demande est enregistrée et sera étudiée par
+              l'organisation ; si elle n'est pas retenue, ce paiement vous sera remboursé.
             </p>
           ) : (
             <>
               <p>
-                Votre inscription (matricule <strong>{donnees.reference}</strong>) est payée ({formaterMontant(
-                  donnees.montant)}).
+                {/* Message de l'API (ex. paiement tardif, dortoir complet) : l'inscription n'est pas dite validée */}
+                Votre inscription (matricule <strong>{donnees.reference}</strong>) est payée
+                {donnees.message ? "" : " et validée"} ({formaterMontant(donnees.montant)}).
               </p>
               {donnees.message && <p><strong>{donnees.message}</strong></p>}
-              <p>
-                Retournez sur l'onglet de votre inscription et cliquez sur « Terminer l'inscription » pour obtenir votre
-                reçu (PDF). Si vous l'avez fermé, notez ce matricule et présentez-le à l'accueil du séminaire.
-              </p>
             </>
           )}
+          {formulaireOuvert ? (
+            <p>Retour à l'onglet de votre {estStand ? "demande" : "inscription"}…</p>
+          ) : estStand ? (
+            <p>Téléchargez votre reçu de paiement ci-dessous. Vous pouvez ensuite fermer cet onglet.</p>
+          ) : (
+            <p>
+              Votre reçu (PDF) s'affiche dans l'onglet de votre inscription : revenez-y pour le télécharger, puis fermez
+              cet onglet. Si vous l'avez fermé, notez ce matricule et présentez-le à l'accueil du séminaire.
+            </p>
+          )}
+          {recu.erreur && <p role="alert">{recu.erreur}</p>}
           <div className="rco-actions">
+            {estStand && (
+              <button type="button" className="rco-bouton rco-bouton-principal" onClick={telechargerRecuStand}
+                disabled={recu.enCours}>
+                {recu.enCours ? "Préparation du reçu…" : "Télécharger le reçu de paiement (PDF)"}
+              </button>
+            )}
             <Link className="rco-bouton rco-bouton-secondaire" to="/">Retour à l'accueil</Link>
           </div>
         </div>

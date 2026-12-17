@@ -1,31 +1,53 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import PaiementRetourPage from "./PaiementRetourPage";
-import { creerSessionWave, lireStatutPaiementWave } from "../services/paiementWave";
+import PDFGenerator from "../components/PDFGenerator";
+import {
+  CANAL_PAIEMENT, creerSessionWave, lireInformationsPaiementStand, lireStatutPaiementWave,
+} from "../services/paiementWave";
+import { installerCanalFactice } from "../testUtils/canalFactice";
 
 jest.mock("../services/paiementWave", () => ({
   ...jest.requireActual("../services/paiementWave"),
   creerSessionWave: jest.fn(),
   lireStatutPaiementWave: jest.fn(),
+  lireInformationsPaiementStand: jest.fn(),
 }));
+jest.mock("../components/PDFGenerator", () => ({ __esModule: true, default: { generateStandReceiptPDF: jest.fn() } }));
 
 // Données fictives uniquement
 const STATUT = { objet: "inscription", reference: "AN26-TEST-001", montant: 6000, statut: "en_attente", message: null };
 
 const afficher = (url = "/paiement/retour?j=jeton-fictif", props = {}) => {
   const naviguer = jest.fn();
+  const fermerOnglet = jest.fn();
   render(
     <MemoryRouter initialEntries={[url]}>
-      <PaiementRetourPage intervalleMs={10} essaisMax={3} naviguer={naviguer} {...props} />
+      <PaiementRetourPage intervalleMs={10} essaisMax={3} naviguer={naviguer} fermerOnglet={fermerOnglet}
+        delaiFermetureMs={0} {...props} />
     </MemoryRouter>
   );
-  return { naviguer };
+  return { naviguer, fermerOnglet };
 };
 
+/** Onglet du formulaire simulé : répond « present » pour sa référence seulement. */
+const ongletFormulaire = (reference) => {
+  const canal = new BroadcastChannel(CANAL_PAIEMENT);
+  canal.onmessage = ({ data }) => {
+    if (data?.type === "verifier" && data.reference === reference) canal.postMessage({ type: "present", reference });
+  };
+  return canal;
+};
+
+let canaux;
 beforeEach(() => {
+  canaux = installerCanalFactice();
   creerSessionWave.mockReset();
   lireStatutPaiementWave.mockReset();
+  lireInformationsPaiementStand.mockReset();
+  PDFGenerator.generateStandReceiptPDF.mockReset();
 });
+afterEach(() => canaux.restaurer());
 
 describe("PaiementRetourPage", () => {
   it("sans jeton : lien invalide, aucun appel", () => {
@@ -40,6 +62,7 @@ describe("PaiementRetourPage", () => {
     expect(await screen.findByText("Paiement confirmé ✓")).toBeInTheDocument();
     expect(screen.getByText("AN26-TEST-001")).toBeInTheDocument();
     expect(screen.getByText(/6 000 FCFA/)).toBeInTheDocument();
+    expect(screen.getByText(/est payée\s+et validée/)).toBeInTheDocument();
     expect(lireStatutPaiementWave).toHaveBeenCalledWith("jeton-fictif");
   });
 
@@ -48,6 +71,7 @@ describe("PaiementRetourPage", () => {
     afficher();
     expect(await screen.findByText("Paiement confirmé ✓")).toBeInTheDocument();
     expect(screen.getByText("Le dortoir choisi est complet")).toBeInTheDocument();
+    expect(screen.queryByText(/et validée/)).not.toBeInTheDocument();
   });
 
   it("stand payé : référence du stand", async () => {
@@ -103,5 +127,70 @@ describe("PaiementRetourPage", () => {
     lireStatutPaiementWave.mockRejectedValue({ type: "http", status: 400, data: { detail: "Lien invalide (fictif)" } });
     afficher();
     expect(await screen.findByRole("alert")).toHaveTextContent("Lien invalide (fictif)");
+  });
+
+  describe("retour à l'onglet du formulaire (2026-12-17)", () => {
+    it("onglet de l'inscription ouvert : prévenu, puis cette page se ferme pour y ramener", async () => {
+      ongletFormulaire("AN26-TEST-001");
+      lireStatutPaiementWave.mockResolvedValue({ ...STATUT, statut: "paye" });
+      const { fermerOnglet } = afficher();
+      expect(await screen.findByText(/Retour à l'onglet de votre inscription/)).toBeInTheDocument();
+      await waitFor(() => expect(fermerOnglet).toHaveBeenCalledTimes(1));
+    });
+
+    it("onglet du formulaire fermé (ou autre paiement) : la page reste ouverte avec ses consignes", async () => {
+      ongletFormulaire("AN26-TEST-999");
+      lireStatutPaiementWave.mockResolvedValue({ ...STATUT, statut: "paye" });
+      const { fermerOnglet } = afficher();
+      expect(await screen.findByText(/revenez-y pour le télécharger/)).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(fermerOnglet).not.toHaveBeenCalled();
+    });
+
+    it("paiement non confirmé : aucun signal, aucune fermeture", async () => {
+      const recu = jest.fn();
+      const ecoute = new BroadcastChannel(CANAL_PAIEMENT);
+      ecoute.onmessage = recu;
+      lireStatutPaiementWave.mockResolvedValue({ ...STATUT, statut: "echec" });
+      const { fermerOnglet } = afficher("/paiement/retour?j=jeton-fictif&echec=1");
+      expect(await screen.findByText(/Le paiement n'a pas abouti/)).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(recu).not.toHaveBeenCalled();
+      expect(fermerOnglet).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("reçu de paiement d'un stand depuis cette page", () => {
+    const STAND_PAYE = { ...STATUT, objet: "stand", reference: "STD-TEST", montant: 25000, statut: "paye" };
+    const INFOS = { reference: "STD-TEST", entreprise: "Entreprise fictive", offre: "Grand stand", prix: 25000,
+      stands: [], statut: "en_attente", statut_paiement: "paye", paiement_en_ligne: true };
+
+    it("téléchargeable avec la référence, l'entreprise, l'offre et le montant payé", async () => {
+      lireStatutPaiementWave.mockResolvedValue(STAND_PAYE);
+      lireInformationsPaiementStand.mockResolvedValue(INFOS);
+      afficher();
+      fireEvent.click(await screen.findByRole("button", { name: "Télécharger le reçu de paiement (PDF)" }));
+      await waitFor(() => expect(PDFGenerator.generateStandReceiptPDF).toHaveBeenCalledWith({
+        reference: "STD-TEST", entreprise: "Entreprise fictive", offre: "Grand stand", montant: 25000,
+        statut: "en_attente", stands: [],
+      }));
+      expect(lireInformationsPaiementStand).toHaveBeenCalledWith("jeton-fictif");
+    });
+
+    it("informations indisponibles : message lisible", async () => {
+      lireStatutPaiementWave.mockResolvedValue(STAND_PAYE);
+      lireInformationsPaiementStand.mockRejectedValue({ type: "reseau" });
+      afficher();
+      fireEvent.click(await screen.findByRole("button", { name: "Télécharger le reçu de paiement (PDF)" }));
+      expect(await screen.findByText(/Impossible de contacter le serveur/)).toBeInTheDocument();
+      expect(PDFGenerator.generateStandReceiptPDF).not.toHaveBeenCalled();
+    });
+
+    it("inscription : pas de reçu sur cette page (données personnelles absentes)", async () => {
+      lireStatutPaiementWave.mockResolvedValue({ ...STATUT, statut: "paye" });
+      afficher();
+      await screen.findByText("Paiement confirmé ✓");
+      expect(screen.queryByRole("button", { name: /Télécharger le reçu/ })).not.toBeInTheDocument();
+    });
   });
 });

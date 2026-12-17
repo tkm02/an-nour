@@ -23,6 +23,8 @@ jest.mock('jspdf', () => {
         return lignes;
       }),
       getTextWidth: (texte) => String(texte).length,
+      images: [],
+      addImage: jest.fn((image) => doc.images.push(image)),
       save: jest.fn(),
     };
     const proxy = new Proxy(doc, { get: (cible, cle) => (cle in cible ? cible[cle] : function aucun() { return this; }) });
@@ -34,6 +36,21 @@ jest.mock('jspdf', () => {
 
 // QR code simulé : le générateur ne doit appeler aucun service extérieur
 jest.mock('qrcode', () => ({ __esModule: true, default: { toDataURL: (texte) => Promise.resolve(`data:image/png;base64,QR-${texte}`) } }));
+
+// Avatar par défaut simulé (jsdom ne charge pas les images) : appels relevés, résultat réglable par test. Fonctions
+// simples (et non jest.fn), pour la même raison que le faux jsPDF.
+const avatars = { appels: [], resultat: 'data:image/jpeg;base64,AVATAR' };
+jest.mock('../utils/recuRessources', () => ({
+  ...jest.requireActual('../utils/recuRessources'),
+  avatarRecu: (sexe) => {
+    avatars.appels.push(sexe);
+    return Promise.resolve(avatars.resultat);
+  },
+}));
+beforeEach(() => {
+  avatars.appels = [];
+  avatars.resultat = 'data:image/jpeg;base64,AVATAR';
+});
 
 // Données fictives
 const DONNEES = {
@@ -107,5 +124,59 @@ describe('police de la charte', () => {
     const { doc } = await generer(DONNEES);
     expect(doc.textes).toContain("RECU D'INSCRIPTION");
     expect(doc.save).toHaveBeenCalled();
+  });
+});
+
+describe('photo par défaut', () => {
+  test('sans photo : avatar gris du sexe dans le cadre, plus de texte « Photo d’identité »', async () => {
+    const { doc } = await generer(DONNEES);
+    expect(avatars.appels).toEqual(['M']);
+    expect(doc.images).toContain('data:image/jpeg;base64,AVATAR');
+    expect(doc.textes).not.toContain('Photo');
+  });
+
+  test('avatar de femme voilée pour le sexe F', async () => {
+    await generer({ ...DONNEES, personalInfo: { ...DONNEES.personalInfo, sexe: 'F' } });
+    expect(avatars.appels).toEqual(['F']);
+  });
+
+  test('avatar indisponible : le cadre garde son texte, le reçu est produit', async () => {
+    avatars.resultat = null;
+    const { doc } = await generer(DONNEES);
+    expect(doc.textes).toEqual(expect.arrayContaining(['Photo', "d'identite"]));
+    expect(doc.save).toHaveBeenCalled();
+  });
+});
+
+describe('reçu de paiement d’une demande de stand', () => {
+  // Données fictives
+  const STAND = {
+    reference: 'STD-TEST-01', entreprise: 'Entreprise fictive', offre: 'Stand simple', montant: 25000,
+    statut: 'en_attente', exposants: ['Exposant Fictif'], stands: [],
+  };
+  const genererStand = async (recu) => {
+    await PDFGenerator.generateStandReceiptPDF(recu);
+    return { doc: documents[documents.length - 1] };
+  };
+
+  test('référence, entreprise, offre, montant et nom du fichier', async () => {
+    const { doc } = await genererStand(STAND);
+    const tout = doc.textes.join(' ');
+    expect(doc.textes).toEqual(expect.arrayContaining(['STD-TEST-01', 'RECU DE PAIEMENT', 'Reservation de stand']));
+    expect(tout).toMatch(/Entreprise fictive/);
+    expect(tout).toMatch(/Stand simple/);
+    expect(tout).toMatch(/25 000 FCFA/);
+    expect(tout).toMatch(/Exposant Fictif/);
+    expect(tout).toMatch(/demande en cours d'etude/);
+    expect(doc.save).toHaveBeenCalledWith('Recu-Stand-AnNour-STD-TEST-01.pdf');
+    expect(avatars.appels).toEqual([]);
+  });
+
+  test('depuis la page de retour : sans exposants, stands attribués et statut validé', async () => {
+    const { doc } = await genererStand({ ...STAND, exposants: undefined, stands: ['A3'], statut: 'validee' });
+    const tout = doc.textes.join(' ');
+    expect(tout).not.toMatch(/Exposant/);
+    expect(tout).toMatch(/A3/);
+    expect(tout).toMatch(/demande validee/);
   });
 });

@@ -1,10 +1,11 @@
 // src/components/Registration/StepPayment.jsx
 // Paiement en ligne Wave (décisions du 2026-12-14) : plus d'envoi de capture de reçu. Le bouton « Payer avec Wave »
 // enregistre l'inscription (en attente de paiement), ouvre la page Wave dans un nouvel onglet, puis l'étape attend
-// la confirmation du SERVEUR (webhook Wave ou lecture de la session). Le bouton « Terminer l'inscription » reste
-// grisé tant que l'API n'a pas répondu « paye ». Le montant est fixé par l'API (REGISTRATION_FEE). Contrat : dépôt
-// Backend, docs/features/PAIEMENT_WAVE.md.
-import React, { useRef, useState } from "react";
+// la confirmation du SERVEUR (webhook Wave ou lecture de la session). Dès que l'API répond « paye », l'étape passe
+// d'elle-même à l'écran « inscription validée » avec le reçu (2026-12-17, remplace le bouton « Terminer l'inscription »
+// du 2026-12-14). Le montant est fixé par l'API (REGISTRATION_FEE). Contrat : dépôt Backend,
+// docs/features/PAIEMENT_WAVE.md.
+import React, { useEffect, useRef, useState } from "react";
 import logoWave from "../../images/wave.png";
 import Icone from "../Commun/Icone";
 import "./StepPayment.css";
@@ -128,6 +129,13 @@ const StepPayment = ({
     onNext();
   };
 
+  // Paiement confirmé par l'API : inscription validée et reçu affichés sans action du séminariste (2026-12-17)
+  const terminerAJour = useRef(terminer);
+  terminerAJour.current = terminer;
+  useEffect(() => {
+    if (etape === "paye") terminerAJour.current();
+  }, [etape]);
+
   // ===== RENDU =====
 
   return (
@@ -185,8 +193,8 @@ const StepPayment = ({
                 <li>Cliquez sur « Payer avec Wave » : la page de paiement Wave s'ouvre dans un nouvel onglet.</li>
                 <li>Validez le paiement dans Wave (application ou code QR).</li>
                 <li>
-                  Revenez sur cette page : le bouton « Terminer l'inscription » s'active <strong>automatiquement</strong>{" "}
-                  dès que Wave a confirmé votre paiement.
+                  Revenez sur cette page : dès que Wave a confirmé votre paiement, votre inscription est validée et votre
+                  reçu s'affiche <strong>automatiquement</strong>.
                 </li>
               </ol>
             </div>
@@ -218,8 +226,8 @@ const StepPayment = ({
               <div>
                 <h3>En attente de la confirmation de Wave</h3>
                 <p>
-                  Terminez le paiement dans l'onglet Wave. Le bouton « Terminer l'inscription » s'activera dès que le
-                  paiement sera reçu. Ne fermez pas cette page.
+                  Terminez le paiement dans l'onglet Wave. Dès que le paiement sera reçu, cette page affichera votre
+                  inscription validée et votre reçu. Ne fermez pas cette page.
                 </p>
               </div>
             </div>
@@ -273,7 +281,7 @@ const StepPayment = ({
               <Icone nom="circle-check" />
               <span>
                 Paiement confirmé par Wave ({formaterMontant(paiement.montantPaye)})
-                {matricule ? ` — matricule ${matricule}` : ""}. Terminez votre inscription.
+                {matricule ? ` — matricule ${matricule}` : ""}. Affichage de votre reçu…
               </span>
             </div>
           </div>
@@ -293,19 +301,6 @@ const StepPayment = ({
             <Icone nom="arrow-left" />
             Précédent
           </button>
-        )}
-        {/* Grisé tant que le paiement n'est pas confirmé par l'API (décision du 2026-12-14) */}
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={terminer}
-          disabled={etape !== "paye"}
-          aria-describedby={etape !== "paye" ? "fin-inscription-aide" : undefined}
-        >
-          Terminer l'inscription
-        </button>
-        {etape !== "paye" && (
-          <p id="fin-inscription-aide" className="wave-aide">Disponible une fois le paiement confirmé par Wave.</p>
         )}
       </div>
     </div>

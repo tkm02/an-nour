@@ -2,7 +2,7 @@
 // Paiement Wave commun à l'inscription des séminaristes et à la réservation de stand (décisions du 2026-12-14) :
 // l'objet (inscription ou demande de stand) est enregistré une seule fois au premier clic sur « Payer », la page Wave
 // s'ouvre dans un nouvel onglet, puis le statut est demandé à l'API. Seule la réponse « paye » de l'API rend le
-// paiement effectif : le formulaire garde son bouton de soumission grisé jusque-là. Le jeton de paiement reste en
+// paiement effectif : le formulaire passe alors de lui-même à l'écran final (2026-12-17). Le jeton de paiement reste en
 // mémoire (jamais dans le stockage du navigateur). Contrat : dépôt Backend, docs/features/PAIEMENT_WAVE.md.
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -14,6 +14,7 @@ import {
   messageErreurPaiement,
   ouvrirOngletPaiement,
 } from "../services/paiementWave";
+import { useReponseRetourWave } from "./useReponseRetourWave";
 
 const MESSAGES_STATUT = {
   expire: "La session de paiement a expiré. Relancez le paiement.",
@@ -57,6 +58,9 @@ export const usePaiementWave = ({ intervalleMs = INTERVALLE_STATUT_MS } = {}) =>
       // Réseau ou serveur momentanément indisponible : nouvel essai au prochain tour
     }
   }, [confirmer]);
+
+  // Page de retour Wave ouverte dans un autre onglet : relecture immédiate du statut et réponse « présent »
+  useReponseRetourWave(session?.reference, verifierStatut);
 
   // Attente : interrogation régulière et au retour sur l'onglet ; avertissement avant de quitter la page
   useEffect(() => {

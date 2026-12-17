@@ -7,6 +7,7 @@ import EntetePublic, { CONFIRMER_SORTIE } from "../components/Commun/EntetePubli
 import { chargerConfigurationStands, envoyerDemandeStand, envoyerLogoStand } from "../services/stands";
 import { formaterMontant, INTERVALLE_STATUT_MS } from "../services/paiementWave";
 import { usePaiementWave } from "../hooks/usePaiementWave";
+import PDFGenerator from "../components/PDFGenerator";
 import { ErreurApi, interpreterErreur, interpreterErreurPhoto } from "../utils/recensementCo/erreurs";
 import { compresserLogo } from "../utils/stands/logo";
 import { formaterPrix } from "../utils/stands/offres";
@@ -20,8 +21,9 @@ import "./StandsPage.css";
 
 // Fiche de réservation de stand (lot 6) en deux étapes : la fiche (offre, exposants, activité, logo), puis le
 // règlement des exposants affiché en entier, à accepter avec le consentement avant l'envoi (décisions du 2026-12-07).
-// Demande payée avec Wave à l'envoi (2026-12-14 : « Envoyer ma demande » grisé jusqu'à la confirmation du paiement),
-// enregistrée « en attente », puis validée ou refusée par l'organisation (refus : paiement remboursé).
+// Demande payée avec Wave à l'envoi (2026-12-14), enregistrée « en attente », puis validée ou refusée par
+// l'organisation (refus : paiement remboursé). Dès que l'API confirme le paiement, la demande s'affiche comme envoyée
+// avec son reçu de paiement téléchargeable (2026-12-17, remplace le bouton « Envoyer ma demande »).
 // Contrat : dépôt Backend, docs/features/stands.md. Textes et versions : utils/stands/textes.js.
 
 const ETAPES = ["Fiche de réservation", "Règlement et envoi"];
@@ -84,9 +86,10 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
   const [preparationLogo, setPreparationLogo] = useState(false);
   const [envoi, setEnvoi] = useState({ enCours: false, message: "" });
   const [resultat, setResultat] = useState(null);
-  // Paiement Wave à l'envoi (décision du 2026-12-14) : « Envoyer ma demande » grisé tant qu'il n'est pas confirmé
+  // Paiement Wave à l'envoi (décision du 2026-12-14), confirmé par l'API seulement
   const paiement = usePaiementWave({ intervalleMs });
   const [demande, setDemande] = useState(null);
+  const [erreurRecu, setErreurRecu] = useState("");
   const piege = useRef(null);
   const formulaire = useRef(null);
   const titre = useRef(null);
@@ -110,6 +113,12 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
   useEffect(() => {
     if (resultat && zoneResultat.current) zoneResultat.current.focus();
   }, [resultat]);
+
+  // Paiement confirmé par l'API : demande affichée comme envoyée, avec son reçu, sans autre action (2026-12-17)
+  const { etat: etatPaiement, montantPaye } = paiement;
+  useEffect(() => {
+    if (etatPaiement === "paye" && demande && !resultat) setResultat({ ...demande, montantPaye });
+  }, [etatPaiement, montantPaye, demande, resultat]);
 
   // Focus sur le titre à chaque changement d'étape (pas au premier affichage)
   useEffect(() => {
@@ -158,7 +167,8 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
 
   // 1er clic sur « Payer » : enregistrement de la demande (une seule fois) et envoi du logo, puis paiement Wave
   const creerDemande = async () => {
-    const reponse = await envoyerDemandeStand(construireCorps(valeurs, donnees, piege.current?.value));
+    const corps = construireCorps(valeurs, donnees, piege.current?.value);
+    const reponse = await envoyerDemandeStand(corps);
     let logoMessage = "";
     if (logo) {
       try {
@@ -168,7 +178,11 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
       }
     }
     const { jeton_paiement: jetonPaiement, jeton_logo: _jetonLogo, ...publique } = reponse;
-    setDemande({ ...publique, offre, logoEnvoye: Boolean(logo) && !logoMessage, logoMessage });
+    setDemande({
+      ...publique, offre, logoEnvoye: Boolean(logo) && !logoMessage, logoMessage,
+      // Repris sur le reçu de paiement (en mémoire seulement)
+      entreprise: corps.entreprise, exposants: [corps.nom_prenoms, corps.exposant2_nom_prenoms].filter(Boolean),
+    });
     return jetonPaiement;
   };
 
@@ -200,11 +214,16 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
     paiement.payer(creerDemande, messageCreation);
   };
 
-  // « Envoyer ma demande » : possible seulement une fois le paiement confirmé par l'API
-  const envoyer = (evenement) => {
-    evenement.preventDefault();
-    if (paiement.etat !== "paye" || !demande) return;
-    setResultat({ ...demande, montantPaye: paiement.montantPaye });
+  const telechargerRecu = async () => {
+    setErreurRecu("");
+    try {
+      await PDFGenerator.generateStandReceiptPDF({
+        reference: resultat.reference, entreprise: resultat.entreprise, offre: resultat.offre?.libelle,
+        montant: resultat.montantPaye, statut: resultat.statut, exposants: resultat.exposants,
+      });
+    } catch {
+      setErreurRecu("Le reçu n'a pas pu être généré. Notez votre référence et réessayez.");
+    }
   };
 
   const nouvelleDemande = () => {
@@ -213,6 +232,7 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
     setValeurs(VALEURS_INITIALES);
     setLogo(null);
     setResultat(null);
+    setErreurRecu("");
     setErreurs({});
     setEtape(1);
     charger();
@@ -248,7 +268,11 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
       </p>
       {resultat.logoEnvoye && <p>Votre logo a bien été reçu.</p>}
       {resultat.logoMessage && <p className="stand-avertissement">Logo non reçu : {resultat.logoMessage}</p>}
+      {erreurRecu && <p className="stand-avertissement" role="alert">{erreurRecu}</p>}
       <div className="rco-actions">
+        <button type="button" className="rco-bouton rco-bouton-principal" onClick={telechargerRecu}>
+          Télécharger le reçu de paiement (PDF)
+        </button>
         <button type="button" className="rco-bouton rco-bouton-secondaire" onClick={nouvelleDemande}>
           Faire une autre demande
         </button>
@@ -422,7 +446,7 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
           <p className="rco-alerte-titre">Paiement confirmé par Wave ✓</p>
           <p>
             {formaterMontant(paiement.montantPaye)} reçus pour la demande{" "}
-            <strong className="stand-reference">{demande?.reference}</strong>. Envoyez maintenant votre demande.
+            <strong className="stand-reference">{demande?.reference}</strong>. Affichage de votre reçu…
           </p>
         </div>
       );
@@ -433,8 +457,8 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
           <div className="rco-alerte rco-alerte-info" role="status">
             <p className="rco-alerte-titre">En attente de la confirmation de Wave</p>
             <p>
-              Terminez le paiement dans l'onglet Wave : le bouton « Envoyer ma demande » s'activera dès que le paiement
-              sera reçu. Ne fermez pas cette page.
+              Terminez le paiement dans l'onglet Wave : dès que le paiement sera reçu, cette page affichera votre
+              demande envoyée et votre reçu. Ne fermez pas cette page.
             </p>
             {demande?.reference && (
               <p>Demande enregistrée sous la référence <strong className="stand-reference">{demande.reference}</strong>.</p>
@@ -473,7 +497,7 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
   };
 
   const renduEngagements = () => (
-    <form ref={formulaire} className="rco-formulaire" onSubmit={envoyer} noValidate
+    <form ref={formulaire} className="rco-formulaire" onSubmit={(evenement) => evenement.preventDefault()} noValidate
       aria-busy={paiement.etat === "creation"}>
       <div className="stand-rappel">
         <p className="rco-sous-titre">Votre demande</p>
@@ -530,21 +554,13 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
       <p className="rco-aide">{AIDE_PAIEMENT}</p>
       {renduMessage()}
       {renduPaiement()}
-      <div className="rco-actions">
-        {!paiement.objetCree && (
+      {!paiement.objetCree && (
+        <div className="rco-actions">
           <button type="button" className="rco-bouton rco-bouton-secondaire" onClick={revenirALaFiche}
             disabled={paiement.etat === "creation"}>
             Retour à la fiche
           </button>
-        )}
-        {/* Grisé tant que le paiement Wave n'est pas confirmé par l'API (décision du 2026-12-14) */}
-        <button type="submit" className="rco-bouton rco-bouton-principal" disabled={paiement.etat !== "paye"}
-          aria-describedby={paiement.etat !== "paye" ? "stand-envoi-aide" : undefined}>
-          Envoyer ma demande
-        </button>
-      </div>
-      {paiement.etat !== "paye" && (
-        <p className="rco-aide" id="stand-envoi-aide">Disponible une fois le paiement confirmé par Wave.</p>
+        </div>
       )}
     </form>
   );

@@ -9,6 +9,7 @@ import { EDITION, montant } from '../../edition';
 import Icone from '../Commun/Icone';
 import Telephones from '../Commun/Telephones';
 import { OPTIONS_QR } from '../../utils/recu';
+import { useReponseRetourWave } from '../../hooks/useReponseRetourWave';
 import { effacerInscription, inscriptionComplete } from '../../utils/inscription/stockage';
 import { ApercuPhoto } from '../RecensementCo/PhotoField';
 import '../../pages/RecensementCoPage.css';
@@ -65,6 +66,8 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
 
   // QR code du matricule généré dans le navigateur (lot 7) : le matricule n'est plus envoyé à un service extérieur
   const matriculeQr = data?.matricule || data?.dormitoryInfo?.matricule;
+  // Page de retour Wave encore ouverte dans un autre onglet : elle peut se fermer et ramener ici (2026-12-17)
+  useReponseRetourWave(matriculeQr);
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [erreurPdf, setErreurPdf] = useState('');
   useEffect(() => {
