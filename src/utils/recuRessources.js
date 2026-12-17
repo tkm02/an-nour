@@ -40,10 +40,11 @@ export const ajouterPolices = async (doc) => {
 const DELAI_IMAGE_MS = 8000;
 
 /**
- * Image (data URL ou adresse du site) recadrée au centre, sans déformation, en JPEG `l` × `h` px sur le fond `fond`
- * (zones transparentes) ; null si elle est illisible ou trop longue à charger.
+ * Image (data URL ou adresse du site) en JPEG `l` × `h` px sur le fond `fond` (zones transparentes), sans déformation :
+ * recadrée au centre (`entiere` faux) ou entière et centrée (`entiere` vrai) ; null si elle est illisible ou trop
+ * longue à charger.
  */
-export const recadrerPhoto = (source, l = 400, h = 513, fond = "#FFFFFF") =>
+const dessinerImage = (source, l, h, fond, entiere) =>
   new Promise((resolve) => {
     const image = new Image();
     const minuterie = setTimeout(() => resolve(null), DELAI_IMAGE_MS);
@@ -57,7 +58,7 @@ export const recadrerPhoto = (source, l = 400, h = 513, fond = "#FFFFFF") =>
         canvas.width = l;
         canvas.height = h;
         const ctx = canvas.getContext("2d");
-        const k = Math.max(l / image.naturalWidth, h / image.naturalHeight);
+        const k = (entiere ? Math.min : Math.max)(l / image.naturalWidth, h / image.naturalHeight);
         const [li, hi] = [image.naturalWidth * k, image.naturalHeight * k];
         ctx.fillStyle = fond;
         ctx.fillRect(0, 0, l, h);
@@ -69,6 +70,28 @@ export const recadrerPhoto = (source, l = 400, h = 513, fond = "#FFFFFF") =>
     };
     image.onerror = () => terminer(null);
     image.src = source;
+  });
+
+/** Photo recadrée au centre au format du cadre ; null si elle est illisible. */
+export const recadrerPhoto = (source, l = 400, h = 513, fond = "#FFFFFF") => dessinerImage(source, l, h, fond, false);
+
+/**
+ * Logo d'un stand imprimé EN ENTIER (comme sur le badge exposant), centré sur fond blanc, au format `l` × `h` px du
+ * cadre du reçu ; null s'il est illisible (le reçu reste alors sans logo).
+ */
+export const ajusterLogo = (source, l = 480, h = 360) => dessinerImage(source, l, h, "#FFFFFF", true);
+
+/** Fichier choisi dans le formulaire (logo, photo) lu en data URL, sans appel réseau ; null s'il est illisible. */
+export const fichierEnDataUrl = (fichier) =>
+  new Promise((resolve) => {
+    if (!fichier || typeof FileReader === "undefined") {
+      resolve(null);
+      return;
+    }
+    const lecteur = new FileReader();
+    lecteur.onload = () => resolve(typeof lecteur.result === "string" ? lecteur.result : null);
+    lecteur.onerror = () => resolve(null);
+    lecteur.readAsDataURL(fichier);
   });
 
 // Avatars gris des impressions (décision du 2026-12-13 ; les avatars bleus restent pour les écrans du site), copies

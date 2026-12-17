@@ -11,7 +11,7 @@ import { EDITION, sansAccents } from '../edition';
 import {
   A_APPORTER, ETAPES_RECU, OPTIONS_QR, champsParticipant, emissionRecu, nomFichierRecu, paiementRecu,
 } from '../utils/recu';
-import { ajouterPolices, avatarRecu, lignesDe, recadrerPhoto } from '../utils/recuRessources';
+import { ajouterPolices, ajusterLogo, avatarRecu, lignesDe, recadrerPhoto } from '../utils/recuRessources';
 import { champsRecuStand, nomFichierRecuStand, statutRecuStand, texteSuiteStand } from '../utils/recuStand';
 import { formaterMontant } from '../services/paiementWave';
 
@@ -315,15 +315,37 @@ const PDFGenerator = {
    * Reçu de paiement d'une demande de stand (2026-12-17), proposé une fois le paiement confirmé par l'API.
    * @param recu { reference, entreprise, offre (libellé), montant, statut (en_attente|validee|refusee),
    *   exposants: [noms] (formulaire seulement), stands: [numéros attribués] }
+   * @param options { logo } : data URL du logo envoyé avec la demande (facultatif) ; sans logo lisible, reçu inchangé
    */
-  generateStandReceiptPDF: async (recu = {}) => {
+  generateStandReceiptPDF: async (recu = {}, { logo = null } = {}) => {
+    const logoAttendu = logo ? ajusterLogo(logo) : Promise.resolve(null);
     const r = await nouveauRecu();
+    const logoPret = await logoAttendu;
     const { doc, W, M, couleur, gras, tresGras, normal, t, ajuste, titreSection } = r;
     dessinerEntete(r, 'REÇU DE PAIEMENT', 'Réservation de stand');
 
     // ===== IDENTIFICATION : référence, entreprise, statut =====
     const y = 54;
     const largeur = W - 2 * M;
+    // Logo de l'exposant (2026-12-17) : imprimé en entier dans un cadre 4:3 à droite, comme la photo du reçu
+    // d'inscription ; le nom de l'entreprise se resserre alors pour ne pas le chevaucher
+    let logoDessine = false;
+    if (logoPret) {
+      const xLogo = W - M - 40;
+      try {
+        doc.addImage(logoPret, 'JPEG', xLogo + 1, y + 0.75, 38, 28.5, 'logo-stand', 'FAST');
+        logoDessine = true;
+      } catch {
+        logoDessine = false;
+      }
+      // Cadre seulement autour d'un logo effectivement dessiné (fond blanc déjà dans l'image)
+      if (logoDessine) {
+        doc.setDrawColor(209, 213, 219);
+        doc.setLineWidth(0.4);
+        doc.roundedRect(xLogo, y, 40, 30, 2.5, 2.5, 'S');
+      }
+    }
+    const largeurTexte = logoDessine ? largeur - 46 : largeur;
     normal();
     couleur(GRIS);
     doc.setFontSize(7.5);
@@ -334,7 +356,7 @@ const PDFGenerator = {
     doc.text(t(recu.reference || 'N/A'), M, y + 12);
     gras();
     couleur(ENCRE);
-    const entreprise = ajuste((recu.entreprise || '').trim(), largeur, 2, 14, 10);
+    const entreprise = ajuste((recu.entreprise || '').trim(), largeurTexte, 2, 14, 10);
     doc.text(entreprise.lignes, M, y + 20, { lineHeightFactor: 1.15 });
     const yStatut = y + 20 + (entreprise.lignes.length > 1 ? entreprise.corps * 0.353 * 1.15 : 0) + 5;
     dessinerPastille(r, statutRecuStand(recu.statut), M, yStatut, 110);

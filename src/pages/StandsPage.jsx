@@ -13,6 +13,7 @@ import { usePaiementWave } from "../hooks/usePaiementWave";
 import PDFGenerator from "../components/PDFGenerator";
 import { ErreurApi, interpreterErreur, interpreterErreurPhoto } from "../utils/recensementCo/erreurs";
 import { compresserLogo } from "../utils/stands/logo";
+import { fichierEnDataUrl } from "../utils/recuRessources";
 import { formaterPrix } from "../utils/stands/offres";
 import { REGLEMENT, TEXTE_ACCEPTATION_REGLEMENT, TEXTE_CONSENTEMENT } from "../utils/stands/textes";
 import {
@@ -225,10 +226,12 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
   const telechargerRecu = async () => {
     setErreurRecu("");
     try {
+      // Logo imprimé seulement s'il a bien été transmis à l'organisation (lu localement, sans nouvel appel)
+      const logoRecu = resultat.logoEnvoye ? await fichierEnDataUrl(logo) : null;
       await PDFGenerator.generateStandReceiptPDF({
         reference: resultat.reference, entreprise: resultat.entreprise, offre: resultat.offre?.libelle,
         montant: resultat.montantPaye, statut: resultat.statut, exposants: resultat.exposants,
-      });
+      }, { logo: logoRecu });
       setRecuTelecharge(true);
     } catch {
       setErreurRecu("Le reçu n'a pas pu être généré. Notez votre référence et réessayez.");
