@@ -40,16 +40,23 @@ jest.mock('qrcode', () => ({ __esModule: true, default: { toDataURL: (texte) => 
 // Avatar par défaut simulé (jsdom ne charge pas les images) : appels relevés, résultat réglable par test. Fonctions
 // simples (et non jest.fn), pour la même raison que le faux jsPDF.
 const avatars = { appels: [], resultat: 'data:image/jpeg;base64,AVATAR' };
+const logos = { appels: [], resultat: 'data:image/jpeg;base64,LOGO-AJUSTE' };
 jest.mock('../utils/recuRessources', () => ({
   ...jest.requireActual('../utils/recuRessources'),
   avatarRecu: (sexe) => {
     avatars.appels.push(sexe);
     return Promise.resolve(avatars.resultat);
   },
+  ajusterLogo: (source) => {
+    logos.appels.push(source);
+    return Promise.resolve(logos.resultat);
+  },
 }));
 beforeEach(() => {
   avatars.appels = [];
   avatars.resultat = 'data:image/jpeg;base64,AVATAR';
+  logos.appels = [];
+  logos.resultat = 'data:image/jpeg;base64,LOGO-AJUSTE';
 });
 
 // Données fictives
@@ -154,8 +161,8 @@ describe('reçu de paiement d’une demande de stand', () => {
     reference: 'STD-TEST-01', entreprise: 'Entreprise fictive', offre: 'Stand simple', montant: 25000,
     statut: 'en_attente', exposants: ['Exposant Fictif'], stands: [],
   };
-  const genererStand = async (recu) => {
-    await PDFGenerator.generateStandReceiptPDF(recu);
+  const genererStand = async (recu, options) => {
+    await PDFGenerator.generateStandReceiptPDF(recu, options);
     return { doc: documents[documents.length - 1] };
   };
 
@@ -178,5 +185,21 @@ describe('reçu de paiement d’une demande de stand', () => {
     expect(tout).not.toMatch(/Exposant/);
     expect(tout).toMatch(/A3/);
     expect(tout).toMatch(/demande validee/);
+  });
+
+  test('logo de l’exposant : ajusté en entier puis imprimé ; nom de l’entreprise resserré', async () => {
+    const { doc } = await genererStand(STAND, { logo: 'data:image/jpeg;base64,LOGO-CHOISI' });
+    expect(logos.appels).toEqual(['data:image/jpeg;base64,LOGO-CHOISI']);
+    expect(doc.images).toContain('data:image/jpeg;base64,LOGO-AJUSTE');
+  });
+
+  test('sans logo ou logo illisible : reçu inchangé (aucune image de logo)', async () => {
+    let { doc } = await genererStand(STAND);
+    expect(logos.appels).toEqual([]);
+    expect(doc.images).not.toContain('data:image/jpeg;base64,LOGO-AJUSTE');
+    logos.resultat = null;
+    ({ doc } = await genererStand(STAND, { logo: 'data:image/jpeg;base64,ILLISIBLE' }));
+    expect(doc.images).not.toContain('data:image/jpeg;base64,LOGO-AJUSTE');
+    expect(doc.save).toHaveBeenCalledWith('Recu-Stand-AnNour-STD-TEST-01.pdf');
   });
 });

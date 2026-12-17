@@ -4,6 +4,10 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — logo de l'exposant sur le reçu de stand (2026-12-17)
+- Reçu de paiement produit depuis le formulaire : le logo envoyé avec la demande est imprimé en entier dans un cadre à
+  droite (nom de l'entreprise resserré). Sans logo, ou si son envoi a échoué, reçu inchangé. La page de retour Wave
+  produit toujours le reçu sans logo (l'API ne renvoie pas le logo).
 ### Corrigé — reçus et retour après le paiement Wave (2026-12-17)
 - Reçu d'inscription sans photo : avatar gris selon le sexe (homme, femme voilée) dans le cadre photo, au lieu du
   seul texte « Photo d'identité » (fichiers `public/avatars/`, copies de ceux du back-office) ; repli sur le texte si
