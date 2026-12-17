@@ -55,7 +55,11 @@ const StatutPhoto = ({ photo, sexe, onReessayer }) => {
   );
 };
 
-const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = () => {} }) => {
+// onRecuTelecharge : appelé une fois le reçu produit (lève l'avertissement de sortie de RegistrationPage) ;
+// onNouvelleInscription : « Inscrire une autre personne » (par défaut : formulaire vierge, sans confirmation)
+const StepConfirmation = ({
+  data: enMemoire, photo = null, onReessayerPhoto = () => {}, onRecuTelecharge = () => {}, onNouvelleInscription,
+}) => {
   const navigate = useNavigate();
   // Inscription conservée dans l'onglet (paiement, matricule) + identité, dortoir et santé lus en mémoire
   // (la santé n'est jamais écrite dans le navigateur)
@@ -95,6 +99,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
     setErreurPdf('');
     try {
       await PDFGenerator.generateRegistrationPDF(data, { photo: await lirePhoto() });
+      onRecuTelecharge();
     } catch {
       setErreurPdf("Le reçu n'a pas pu être généré. Notez votre matricule et réessayez.");
     }
@@ -188,7 +193,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
         <button type="button" className="btn btn-primary" onClick={handleDownloadPDF}>
           Télécharger mon reçu (PDF)
         </button>
-        <button type="button" className="btn btn-secondary" onClick={handleNewRegistration}>
+        <button type="button" className="btn btn-secondary" onClick={onNouvelleInscription || handleNewRegistration}>
           Inscrire une autre personne
         </button>
         <button type="button" className="btn-text" onClick={() => navigate('/')}>

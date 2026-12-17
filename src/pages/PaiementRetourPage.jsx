@@ -10,6 +10,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import EntetePublic from "../components/Commun/EntetePublic";
+import ConfirmationSortie from "../components/Commun/ConfirmationSortie";
+import { useAvertissementSortie } from "../hooks/useAvertissementSortie";
+import { messageRecuStandManquant } from "../utils/recuStand";
 import PDFGenerator from "../components/PDFGenerator";
 import {
   creerSessionWave,
@@ -40,7 +43,7 @@ const PaiementRetourPage = ({
   const [relance, setRelance] = useState({ enCours: false, erreur: "" });
   const essais = useRef(0);
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
-  const [recu, setRecu] = useState({ enCours: false, erreur: "" });
+  const [recu, setRecu] = useState({ enCours: false, erreur: "", telecharge: false });
 
   const lire = useCallback(async () => {
     try {
@@ -98,16 +101,16 @@ const PaiementRetourPage = ({
 
   // Reçu de paiement d'un stand, depuis cette page (onglet du formulaire fermé ou paiement par le lien personnel)
   const telechargerRecuStand = async () => {
-    setRecu({ enCours: true, erreur: "" });
+    setRecu((r) => ({ ...r, enCours: true, erreur: "" }));
     try {
       const stand = await lireInformationsPaiementStand(jeton);
       await PDFGenerator.generateStandReceiptPDF({
         reference: stand.reference, entreprise: stand.entreprise, offre: stand.offre,
         montant: etat.donnees?.montant ?? stand.prix, statut: stand.statut, stands: stand.stands,
       });
-      setRecu({ enCours: false, erreur: "" });
+      setRecu({ enCours: false, erreur: "", telecharge: true });
     } catch (erreur) {
-      setRecu({ enCours: false,
+      setRecu({ enCours: false, telecharge: false,
         erreur: messageErreurPaiement(erreur, "Le reçu n'a pas pu être généré. Notez votre référence et réessayez.") });
     }
   };
@@ -135,6 +138,9 @@ const PaiementRetourPage = ({
 
   const { donnees } = etat;
   const estStand = donnees?.objet === "stand";
+  // Stand payé, reçu proposé ici (onglet du formulaire absent) et pas encore téléchargé : avertir avant de quitter
+  const recuEnAttente = estStand && donnees?.statut === "paye" && !formulaireOuvert && !recu.telecharge;
+  const { sortie } = useAvertissementSortie(recuEnAttente);
   const echoue = donnees && donnees.statut !== "paye" && (retourEchec || ["echec", "expire"].includes(donnees.statut));
 
   const contenu = () => {
@@ -238,6 +244,14 @@ const PaiementRetourPage = ({
       <main className="rco-conteneur rco-principal">
         <div className="rco-carte" aria-live="polite">{contenu()}</div>
       </main>
+      {recuEnAttente && sortie.state === "blocked" && (
+        <ConfirmationSortie
+          titre="Quitter sans votre reçu ?"
+          message={messageRecuStandManquant(donnees.reference)}
+          onRester={() => sortie.reset()}
+          onQuitter={() => sortie.proceed()}
+        />
+      )}
     </div>
   );
 };

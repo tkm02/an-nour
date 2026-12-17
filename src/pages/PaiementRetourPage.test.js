@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import PaiementRetourPage from "./PaiementRetourPage";
 import PDFGenerator from "../components/PDFGenerator";
 import {
   CANAL_PAIEMENT, creerSessionWave, lireInformationsPaiementStand, lireStatutPaiementWave,
 } from "../services/paiementWave";
 import { installerCanalFactice } from "../testUtils/canalFactice";
+import { rendreAvecRouteur } from "../testUtils/routeur";
 
 jest.mock("../services/paiementWave", () => ({
   ...jest.requireActual("../services/paiementWave"),
@@ -21,13 +21,12 @@ const STATUT = { objet: "inscription", reference: "AN26-TEST-001", montant: 6000
 const afficher = (url = "/paiement/retour?j=jeton-fictif", props = {}) => {
   const naviguer = jest.fn();
   const fermerOnglet = jest.fn();
-  render(
-    <MemoryRouter initialEntries={[url]}>
-      <PaiementRetourPage intervalleMs={10} essaisMax={3} naviguer={naviguer} fermerOnglet={fermerOnglet}
-        delaiFermetureMs={0} {...props} />
-    </MemoryRouter>
+  const { routeur } = rendreAvecRouteur(
+    <PaiementRetourPage intervalleMs={10} essaisMax={3} naviguer={naviguer} fermerOnglet={fermerOnglet}
+      delaiFermetureMs={0} {...props} />,
+    url
   );
-  return { naviguer, fermerOnglet };
+  return { naviguer, fermerOnglet, routeur };
 };
 
 /** Onglet du formulaire simulé : répond « present » pour sa référence seulement. */
@@ -191,6 +190,44 @@ describe("PaiementRetourPage", () => {
       afficher();
       await screen.findByText("Paiement confirmé ✓");
       expect(screen.queryByRole("button", { name: /Télécharger le reçu/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("avertissement avant de quitter sans le reçu d'un stand (2026-12-17)", () => {
+    const STAND_PAYE = { ...STATUT, objet: "stand", reference: "STD-TEST", montant: 25000, statut: "paye" };
+    const quitterOnglet = () => {
+      const evenement = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(evenement);
+      return evenement.defaultPrevented;
+    };
+
+    it("stand payé, onglet du formulaire absent : averti jusqu'au téléchargement du reçu", async () => {
+      lireStatutPaiementWave.mockResolvedValue(STAND_PAYE);
+      lireInformationsPaiementStand.mockResolvedValue({ reference: "STD-TEST", entreprise: "E", offre: "O", prix: 1,
+        stands: [], statut: "en_attente" });
+      afficher();
+      await screen.findByRole("button", { name: "Télécharger le reçu de paiement (PDF)" });
+      expect(quitterOnglet()).toBe(true);
+      fireEvent.click(screen.getByRole("link", { name: "Retour à l'accueil" }));
+      expect(await screen.findByText("Quitter sans votre reçu ?")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Rester sur la page", hidden: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Télécharger le reçu de paiement (PDF)" }));
+      await waitFor(() => expect(quitterOnglet()).toBe(false));
+    });
+
+    it("onglet du formulaire ouvert (il propose le reçu) : aucun avertissement ici", async () => {
+      ongletFormulaire("STD-TEST");
+      lireStatutPaiementWave.mockResolvedValue(STAND_PAYE);
+      afficher();
+      expect(await screen.findByText(/Retour à l'onglet de votre demande/)).toBeInTheDocument();
+      expect(quitterOnglet()).toBe(false);
+    });
+
+    it("inscription : pas de reçu ici, aucun avertissement", async () => {
+      lireStatutPaiementWave.mockResolvedValue({ ...STATUT, statut: "paye" });
+      afficher();
+      await screen.findByText("Paiement confirmé ✓");
+      expect(quitterOnglet()).toBe(false);
     });
   });
 });

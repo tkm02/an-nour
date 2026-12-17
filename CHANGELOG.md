@@ -13,6 +13,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : 
 - Page de retour Wave (nouvel onglet) : elle prévient l'onglet du formulaire de la même référence (BroadcastChannel,
   sans jeton ni donnée personnelle) et se ferme s'il répond, ce qui ramène à cet onglet ; sinon elle reste ouverte
   avec ses consignes.
+- Avertissement avant de quitter sans avoir téléchargé le reçu (écran « Inscription confirmée », écran final des
+  stands, page de retour Wave d'un stand) : message du navigateur à la fermeture ou au rechargement de l'onglet,
+  fenêtre « Quitter sans votre reçu ? » (matricule ou référence rappelés) pour les liens du site, le bouton Précédent,
+  « Inscrire une autre personne » et « Faire une autre demande ». Hook commun `hooks/useAvertissementSortie.js`.
 ### Ajouté — reçu de paiement des stands (2026-12-17)
 - Reçu PDF (référence, entreprise, offre, montant, exposants ou stands attribués, statut de la demande) depuis
   l'écran final du formulaire et depuis la page de retour Wave (`GET /stands/paiement`, sans coordonnées).

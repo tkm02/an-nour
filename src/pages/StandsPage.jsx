@@ -4,6 +4,9 @@ import CoStepper from "../components/RecensementCo/CoStepper";
 import PhotoField from "../components/RecensementCo/PhotoField";
 import { EDITION, useEdition } from "../edition";
 import EntetePublic, { CONFIRMER_SORTIE } from "../components/Commun/EntetePublic";
+import ConfirmationSortie from "../components/Commun/ConfirmationSortie";
+import { useAvertissementSortie } from "../hooks/useAvertissementSortie";
+import { messageRecuStandManquant } from "../utils/recuStand";
 import { chargerConfigurationStands, envoyerDemandeStand, envoyerLogoStand } from "../services/stands";
 import { formaterMontant, INTERVALLE_STATUT_MS } from "../services/paiementWave";
 import { usePaiementWave } from "../hooks/usePaiementWave";
@@ -90,6 +93,11 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
   const paiement = usePaiementWave({ intervalleMs });
   const [demande, setDemande] = useState(null);
   const [erreurRecu, setErreurRecu] = useState("");
+  const [recuTelecharge, setRecuTelecharge] = useState(false);
+  const [demandeNouvelle, setDemandeNouvelle] = useState(false);
+  // Demande payée mais reçu pas encore téléchargé : avertir avant de quitter la page ou de fermer l'onglet
+  const recuEnAttente = Boolean(resultat) && !recuTelecharge;
+  const { sortie } = useAvertissementSortie(recuEnAttente);
   const piege = useRef(null);
   const formulaire = useRef(null);
   const titre = useRef(null);
@@ -221,6 +229,7 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
         reference: resultat.reference, entreprise: resultat.entreprise, offre: resultat.offre?.libelle,
         montant: resultat.montantPaye, statut: resultat.statut, exposants: resultat.exposants,
       });
+      setRecuTelecharge(true);
     } catch {
       setErreurRecu("Le reçu n'a pas pu être généré. Notez votre référence et réessayez.");
     }
@@ -233,6 +242,8 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
     setLogo(null);
     setResultat(null);
     setErreurRecu("");
+    setRecuTelecharge(false);
+    setDemandeNouvelle(false);
     setErreurs({});
     setEtape(1);
     charger();
@@ -273,7 +284,8 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
         <button type="button" className="rco-bouton rco-bouton-principal" onClick={telechargerRecu}>
           Télécharger le reçu de paiement (PDF)
         </button>
-        <button type="button" className="rco-bouton rco-bouton-secondaire" onClick={nouvelleDemande}>
+        <button type="button" className="rco-bouton rco-bouton-secondaire"
+          onClick={() => (recuEnAttente ? setDemandeNouvelle(true) : nouvelleDemande())}>
           Faire une autre demande
         </button>
       </div>
@@ -607,6 +619,14 @@ const StandsPage = ({ intervalleMs = INTERVALLE_STATUT_MS }) => {
       <main className="rco-conteneur rco-principal">
         <div className="rco-carte">{renduContenu()}</div>
       </main>
+      {recuEnAttente && (sortie.state === "blocked" || demandeNouvelle) && (
+        <ConfirmationSortie
+          titre="Quitter sans votre reçu ?"
+          message={messageRecuStandManquant(resultat.reference)}
+          onRester={() => (demandeNouvelle ? setDemandeNouvelle(false) : sortie.reset())}
+          onQuitter={() => (demandeNouvelle ? nouvelleDemande() : sortie.proceed())}
+        />
+      )}
     </div>
   );
 };

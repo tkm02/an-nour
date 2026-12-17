@@ -51,3 +51,9 @@ export const A_APPORTER = "effets personnels, vêtements, nécessaire de toilett
 
 /** Options du QR code (reçu et écran de confirmation) : correction M, marge réduite, bonne définition. */
 export const OPTIONS_QR = { errorCorrectionLevel: "M", margin: 1, width: 600 };
+
+/** Avertissement avant de quitter l'écran de confirmation sans avoir téléchargé le reçu (2026-12-17). */
+export const messageRecuManquant = (matricule) =>
+  "Vous n'avez pas encore téléchargé votre reçu d'inscription : il vous sera demandé à l'accueil du séminaire. "
+  + "Restez sur la page et cliquez sur « Télécharger mon reçu (PDF) »"
+  + (matricule ? `, ou notez au moins votre matricule : ${matricule}.` : ".");

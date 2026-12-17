@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useBlocker, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import ConfirmationSortie from "../components/Commun/ConfirmationSortie";
 import EntetePublic from "../components/Commun/EntetePublic";
 import CoStepper from "../components/RecensementCo/CoStepper";
@@ -27,7 +27,9 @@ import {
   verifierReponseRecherche,
 } from "../utils/inscription/reinscription";
 import { formaterCloture, inscriptionsCloses } from "../utils/inscription/statut";
-import { migrerAncienneInscription } from "../utils/inscription/stockage";
+import { effacerInscription, inscriptionComplete, migrerAncienneInscription } from "../utils/inscription/stockage";
+import { useAvertissementSortie } from "../hooks/useAvertissementSortie";
+import { messageRecuManquant } from "../utils/recu";
 import { formulairePhoto, PHOTO_VIDE, photoDepuisFiche } from "../utils/inscription/photo";
 import { useEdition } from "../edition";
 import "./RegistrationPage.css";
@@ -239,15 +241,21 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
     formulaireAffiche &&
     currentStep < ETAPE_CONFIRMATION &&
     (currentStep > 1 || Object.values(formData.personalInfo).some((valeur) => String(valeur ?? "").trim() !== ""));
-  const sortie = useBlocker(
-    ({ currentLocation, nextLocation }) => saisieEnCours && currentLocation.pathname !== nextLocation.pathname
-  );
-  useEffect(() => {
-    if (!saisieEnCours) return undefined;
-    const avertir = (e) => e.preventDefault(); // rechargement ou fermeture de l'onglet : message du navigateur
-    window.addEventListener("beforeunload", avertir);
-    return () => window.removeEventListener("beforeunload", avertir);
-  }, [saisieEnCours]);
+  // Inscription confirmée mais reçu pas encore téléchargé : avertir aussi avant de quitter (2026-12-17)
+  const [recuTelecharge, setRecuTelecharge] = useState(false);
+  const recuEnAttente = phase === "formulaire" && currentStep === ETAPE_CONFIRMATION && !recuTelecharge;
+  // Fermeture ou rechargement de l'onglet : message du navigateur ; navigation dans le site : ConfirmationSortie
+  const { sortie, autoriserSortie } = useAvertissementSortie(saisieEnCours || recuEnAttente);
+  const [demandeNouvelle, setDemandeNouvelle] = useState(false);
+
+  // « Inscrire une autre personne » : formulaire vierge (rechargement), après confirmation si le reçu manque
+  const recommencer = () => {
+    autoriserSortie();
+    effacerInscription();
+    navigate("/inscription");
+    window.location.reload();
+  };
+  const nouvelleInscription = () => (recuEnAttente ? setDemandeNouvelle(true) : recommencer());
 
   // Nouvel écran : retour en haut du formulaire et focus, pour que la suite soit vue et annoncée
   const zoneEtape = useRef(null);
@@ -417,6 +425,8 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
         return (
           <StepConfirmation
             data={formData}
+            onRecuTelecharge={() => setRecuTelecharge(true)}
+            onNouvelleInscription={nouvelleInscription}
             photo={{ ...photoEnvoi, fichier: photo.fichier }}
             onReessayerPhoto={() => envoyerPhoto(photoEnvoi.jeton)}
           />
@@ -533,7 +543,15 @@ const RegistrationPage = ({ delaiMinimalMs = DELAI_MINIMAL_MS }) => {
           <div className="form-card">{renderContenu()}</div>
         </div>
       </main>
-      {sortie.state === "blocked" && (
+      {recuEnAttente && (sortie.state === "blocked" || demandeNouvelle) && (
+        <ConfirmationSortie
+          titre="Quitter sans votre reçu ?"
+          message={messageRecuManquant(inscriptionComplete(formData).matricule)}
+          onRester={() => (demandeNouvelle ? setDemandeNouvelle(false) : sortie.reset())}
+          onQuitter={() => (demandeNouvelle ? recommencer() : sortie.proceed())}
+        />
+      )}
+      {!recuEnAttente && sortie.state === "blocked" && (
         <ConfirmationSortie
           titre="Quitter l'inscription ?"
           message={

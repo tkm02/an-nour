@@ -36,3 +36,8 @@ export const champsRecuStand = (recu = {}, formaterMontant = String) =>
 /** Recu-Stand-AnNour-STD-0001.pdf (caractères sûrs seulement). */
 export const nomFichierRecuStand = (reference) =>
   `Recu-Stand-AnNour-${String(reference || "demande").replace(/[^A-Za-z0-9-]/g, "") || "demande"}.pdf`;
+
+/** Avertissement avant de quitter une page qui propose le reçu sans l'avoir téléchargé (2026-12-17). */
+export const messageRecuStandManquant = (reference) =>
+  "Vous n'avez pas encore téléchargé le reçu de paiement de votre demande de stand. Restez sur la page et cliquez "
+  + "sur « Télécharger le reçu de paiement (PDF) »" + (reference ? `, ou notez au moins la référence : ${reference}.` : ".");
