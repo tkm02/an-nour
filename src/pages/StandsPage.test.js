@@ -1,6 +1,5 @@
 // Parcours de la fiche de réservation de stand (fiche, puis règlement et envoi) — service simulé, données fictives
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import StandsPage from "./StandsPage";
 import * as service from "../services/stands";
 import { creerSessionWave, lireStatutPaiementWave } from "../services/paiementWave";
@@ -8,6 +7,8 @@ import { ErreurApi } from "../utils/recensementCo/erreurs";
 import { ErreurPhoto } from "../utils/recensementCo/photo";
 import { compresserLogo } from "../utils/stands/logo";
 import { VERSION_CONSENTEMENT, VERSION_REGLEMENT } from "../utils/stands/textes";
+import PDFGenerator from "../components/PDFGenerator";
+import { rendreAvecRouteur } from "../testUtils/routeur";
 
 jest.mock("../services/stands", () => ({
   chargerConfigurationStands: jest.fn(),
@@ -21,6 +22,9 @@ jest.mock("../services/paiementWave", () => ({
   creerSessionWave: jest.fn(),
   lireStatutPaiementWave: jest.fn(),
 }));
+
+// Reçu de paiement simulé (jsPDF non exécuté ici ; contenu testé dans PDFGenerator.test.js)
+jest.mock("../components/PDFGenerator", () => ({ __esModule: true, default: { generateStandReceiptPDF: jest.fn() } }));
 
 // Compression simulée (pas de canvas dans jsdom) : le fichier « compressé » est distinct du fichier choisi
 jest.mock("../utils/stands/logo", () => ({ compresserLogo: jest.fn() }));
@@ -56,7 +60,7 @@ const cliquer = (nom) => fireEvent.click(screen.getByRole("button", { name: nom 
 const choisirLogo = () => fireEvent.change(screen.getByLabelText("Fichier du logo"), { target: { files: [LOGO_CHOISI] } });
 
 const afficher = async () => {
-  render(<StandsPage intervalleMs={20} />, { wrapper: MemoryRouter });
+  rendreAvecRouteur(<StandsPage intervalleMs={20} />, "/stands");
   await screen.findByRole("button", { name: "Continuer" });
 };
 
@@ -92,13 +96,10 @@ const accepterEtPayer = () => {
   cliquer(/^Payer .* avec Wave$/);
 };
 
-// Paiement confirmé par l'API puis envoi de la demande (bouton grisé jusque-là)
+// Paiement confirmé par l'API : la demande s'affiche d'elle-même comme envoyée, avec son reçu (2026-12-17)
 const accepterPayerEtEnvoyer = async () => {
   accepterEtPayer();
-  const envoyer = screen.getByRole("button", { name: "Envoyer ma demande" });
-  await screen.findByText(/Paiement confirmé par Wave/);
-  await waitFor(() => expect(envoyer).toBeEnabled());
-  fireEvent.click(envoyer);
+  await screen.findByText(/enregistrée et payée/);
 };
 
 let onglet;
@@ -115,7 +116,7 @@ beforeEach(() => {
 
 test("formulaire fermé : message d'information, aucun champ", async () => {
   service.chargerConfigurationStands.mockResolvedValue({ ...CONFIGURATION, ouvert: false });
-  render(<StandsPage />, { wrapper: MemoryRouter });
+  rendreAvecRouteur(<StandsPage />, "/stands");
   expect(await screen.findByText(/ne sont pas ouvertes/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Continuer" })).not.toBeInTheDocument();
 });
@@ -157,7 +158,7 @@ test("étape 2 : règlement affiché en entier, acceptation obligatoire avant l'
   expect(screen.getByText(/Aucun remboursement/)).toBeInTheDocument();
   expect(screen.getByText(/Grand stand — 25\s000 FCFA/)).toBeInTheDocument();
 
-  expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Envoyer ma demande" })).not.toBeInTheDocument();
   cliquer(/^Payer .* avec Wave$/);
   expect(await screen.findByText(/Vous devez accepter le règlement/)).toBeInTheDocument();
   expect(screen.getByText(/Votre accord est nécessaire/)).toBeInTheDocument();
@@ -253,7 +254,7 @@ test("formulaire expiré : configuration rechargée, réponses conservées", asy
 });
 
 describe("paiement Wave à l'envoi (2026-12-14)", () => {
-  test("« Envoyer ma demande » reste grisé tant que l'API n'a pas confirmé le paiement", async () => {
+  test("demande affichée comme envoyée dès que l'API confirme le paiement, jamais avant (2026-12-17)", async () => {
     service.envoyerDemandeStand.mockResolvedValue(REPONSE);
     lireStatutPaiementWave.mockResolvedValue({ ...PAYE, statut: "en_attente" });
     await afficher();
@@ -261,15 +262,37 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     accepterEtPayer();
     expect(await screen.findByText(/En attente de la confirmation de Wave/)).toBeInTheDocument();
     expect(screen.getByText("STAND-TEST26-ABC234")).toBeInTheDocument();
-    const envoyer = screen.getByRole("button", { name: "Envoyer ma demande" });
-    expect(envoyer).toBeDisabled();
     // Demande enregistrée : la fiche et les engagements ne sont plus modifiables
     expect(screen.queryByRole("button", { name: "Modifier la fiche" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retour à la fiche" })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/J'ai lu le règlement/)).toBeDisabled();
     await waitFor(() => expect(lireStatutPaiementWave.mock.calls.length).toBeGreaterThanOrEqual(2));
-    expect(envoyer).toBeDisabled();
+    expect(screen.queryByText(/enregistrée et payée/)).not.toBeInTheDocument();
     lireStatutPaiementWave.mockResolvedValue(PAYE);
-    await waitFor(() => expect(envoyer).toBeEnabled());
+    expect(await screen.findByText(/enregistrée et payée/)).toBeInTheDocument();
+  });
+
+  test("reçu de paiement téléchargeable : référence, entreprise, offre, montant et exposants", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Télécharger le reçu de paiement (PDF)");
+    await waitFor(() => expect(PDFGenerator.generateStandReceiptPDF).toHaveBeenCalledWith({
+      reference: "STAND-TEST26-ABC234", entreprise: "Délices Fictifs", offre: "Grand stand", montant: 25000,
+      statut: "en_attente", exposants: ["Kone Awa Fictive", "Kone Mariam Fictive"],
+    }));
+  });
+
+  test("reçu impossible à produire : message, la demande reste affichée", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    PDFGenerator.generateStandReceiptPDF.mockRejectedValue(new Error("pdf"));
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Télécharger le reçu de paiement (PDF)");
+    expect(await screen.findByText(/Le reçu n'a pas pu être généré/)).toBeInTheDocument();
+    expect(screen.getByText(/enregistrée et payée/)).toBeInTheDocument();
   });
 
   test("échec Wave : message, relance sans nouvelle demande", async () => {
@@ -282,7 +305,7 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     cliquer("Relancer le paiement");
     await waitFor(() => expect(creerSessionWave).toHaveBeenCalledTimes(2));
     expect(service.envoyerDemandeStand).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+    expect(screen.queryByText(/enregistrée et payée/)).not.toBeInTheDocument();
   });
 
   test("« Faire une autre demande » repart d'un formulaire vierge", async () => {
@@ -291,9 +314,12 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     await allerAuReglement();
     await accepterPayerEtEnvoyer();
     cliquer("Faire une autre demande");
+    // Reçu pas encore téléchargé : confirmation d'abord (<dialog> non géré par jsdom : hidden)
+    expect(screen.getByText("Quitter sans votre reçu ?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quitter", hidden: true }));
     expect(await screen.findByRole("button", { name: "Continuer" })).toBeInTheDocument();
     await allerAuReglement();
-    expect(screen.getByRole("button", { name: "Envoyer ma demande" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Payer .* avec Wave$/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Modifier la fiche" })).toBeInTheDocument();
   });
 });
@@ -347,5 +373,56 @@ describe("logo : même champ que la photo du recensement CO", () => {
     expect(screen.queryByRole("heading", { name: "Règlement et envoi" })).not.toBeInTheDocument();
     await act(async () => terminer(LOGO_COMPRESSE));
     expect(screen.getByRole("button", { name: "Continuer" })).toBeEnabled();
+  });
+});
+
+describe("avertissement avant de quitter sans le reçu (2026-12-17)", () => {
+  const quitterOnglet = () => {
+    const evenement = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(evenement);
+    return evenement.defaultPrevented;
+  };
+  const bouton = (name) => screen.getByRole("button", { name, hidden: true }); // <dialog> non géré par jsdom
+
+  test("fermeture de l'onglet et navigation avertis tant que le reçu n'est pas téléchargé", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    expect(quitterOnglet()).toBe(true);
+    // Lien de l'en-tête : fenêtre de confirmation avec la référence
+    fireEvent.click(screen.getByRole("link", { name: "Accueil" }));
+    expect(await screen.findByText("Quitter sans votre reçu ?")).toBeInTheDocument();
+    expect(screen.getByText(/notez au moins la référence : STAND-TEST26-ABC234/)).toBeInTheDocument();
+    fireEvent.click(bouton("Rester sur la page"));
+    await waitFor(() => expect(screen.queryByText("Quitter sans votre reçu ?")).not.toBeInTheDocument());
+    expect(screen.getByText(/enregistrée et payée/)).toBeInTheDocument();
+    // Reçu téléchargé : plus d'avertissement
+    cliquer("Télécharger le reçu de paiement (PDF)");
+    await waitFor(() => expect(quitterOnglet()).toBe(false));
+    fireEvent.click(screen.getByRole("link", { name: "Accueil" }));
+    expect(await screen.findByText("Autre page")).toBeInTheDocument();
+  });
+
+  test("« Faire une autre demande » : « Rester sur la page » garde la demande affichée", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Faire une autre demande");
+    fireEvent.click(bouton("Rester sur la page"));
+    expect(screen.queryByText("Quitter sans votre reçu ?")).not.toBeInTheDocument();
+    expect(screen.getByText(/enregistrée et payée/)).toBeInTheDocument();
+  });
+
+  test("reçu en échec : l'avertissement reste actif", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    PDFGenerator.generateStandReceiptPDF.mockRejectedValue(new Error("pdf"));
+    await afficher();
+    await allerAuReglement();
+    await accepterPayerEtEnvoyer();
+    cliquer("Télécharger le reçu de paiement (PDF)");
+    await screen.findByText(/Le reçu n'a pas pu être généré/);
+    expect(quitterOnglet()).toBe(true);
   });
 });

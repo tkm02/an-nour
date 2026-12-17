@@ -26,7 +26,8 @@ StepPersonalInfo → StepHealthInfo → StepDormitory ──GET /api/v1/registra
 StepPayment (« Payer avec Wave ») : POST /api/v1/registrations (en attente, → jeton_paiement)
             └─POST /api/v1/paiements/wave/sessions → onglet Wave (wave_launch_url)
             └─GET /api/v1/paiements/wave/statut (toutes les 4 s) → confirmation seulement si « paye »
-Wave → /paiement/retour?j=… (PaiementRetourPage : lecture du statut, relance en cas d'échec)
+Wave → /paiement/retour?j=… (PaiementRetourPage : lecture du statut, relance en cas d'échec ; une fois payé, signal à
+  l'onglet du formulaire par BroadcastChannel et fermeture si cet onglet répond — hooks/useReponseRetourWave.js)
 StepConfirmation : lecture du localStorage → PDF (jspdf) → effacement du localStorage
 ```
 Visiteurs : `POST /api/v1/visiteurs` ; avis : `POST /api/v1/feedback` (routes publiques limitées en débit par l'API).

@@ -3,7 +3,10 @@ import axios from "axios";
 import StepPayment from "./StepPayment";
 import { CLE_INSCRIPTION } from "../../utils/inscription/stockage";
 import { chargerConfigurationReinscription } from "../../services/inscription";
-import { creerSessionWave, lireStatutPaiementWave } from "../../services/paiementWave";
+import {
+  creerSessionWave, lireStatutPaiementWave, signalerPaiementConfirme,
+} from "../../services/paiementWave";
+import { installerCanalFactice } from "../../testUtils/canalFactice";
 
 // axios (création de l'inscription) et les appels Wave de l'API sont simulés : aucun appel réseau
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn() } }));
@@ -113,22 +116,17 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     expect(screen.getByText(/votre place de dortoir sera libérée/)).toBeInTheDocument();
   });
 
-  it("« Terminer l'inscription » reste grisé tant que l'API n'a pas répondu « paye »", async () => {
+  it("passe seul à la confirmation (reçu) dès que l'API répond « paye », jamais avant (2026-12-17)", async () => {
     const { onNext, onPaiementConfirme } = afficher();
-    const terminer = () => screen.getByRole("button", { name: /terminer l'inscription/i });
-    expect(terminer()).toBeDisabled();
+    // Plus de bouton « Terminer l'inscription » : le passage est automatique
+    expect(screen.queryByRole("button", { name: /terminer l'inscription/i })).not.toBeInTheDocument();
     payer();
     await screen.findByText(/En attente de la confirmation de Wave/);
-    expect(terminer()).toBeDisabled();
-    fireEvent.click(terminer());
+    expect(screen.getByText(/cette page affichera votre\s+inscription validée et votre reçu/)).toBeInTheDocument();
+    await waitFor(() => expect(lireStatutPaiementWave).toHaveBeenCalled());
     expect(onNext).not.toHaveBeenCalled();
     lireStatutPaiementWave.mockResolvedValue(PAYE);
-    expect(await screen.findByText(/Paiement confirmé par Wave/)).toBeInTheDocument();
-    // Paiement confirmé : le bouton s'active, le passage à la confirmation se fait au clic
-    await waitFor(() => expect(terminer()).toBeEnabled());
-    expect(onNext).not.toHaveBeenCalled();
-    fireEvent.click(terminer());
-    expect(onNext).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
     expect(onPaiementConfirme).toHaveBeenCalledWith(6000);
     const stocke = JSON.parse(window.sessionStorage.getItem(CLE_INSCRIPTION));
     expect(stocke).toMatchObject({ matricule: "AN26-TEST-001", paymentStatus: "verifie",
@@ -141,9 +139,25 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     await screen.findByText(/En attente de la confirmation de Wave/);
     lireStatutPaiementWave.mockResolvedValue(PAYE);
     fireEvent.click(screen.getByRole("button", { name: /vérifier maintenant/i }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /terminer l'inscription/i })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: /terminer l'inscription/i }));
-    expect(onNext).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
+  });
+
+  it("signal de la page de retour Wave (autre onglet) : statut relu aussitôt, réponse « present »", async () => {
+    const canal = installerCanalFactice();
+    try {
+      const { onNext } = afficher({ intervalleMs: 60000 });
+      payer();
+      await screen.findByText(/En attente de la confirmation de Wave/);
+      const appels = lireStatutPaiementWave.mock.calls.length;
+      lireStatutPaiementWave.mockResolvedValue(PAYE);
+      const present = jest.fn();
+      signalerPaiementConfirme("AN26-TEST-001", present);
+      await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
+      expect(lireStatutPaiementWave.mock.calls.length).toBeGreaterThan(appels);
+      expect(present).toHaveBeenCalled();
+    } finally {
+      canal.restaurer();
+    }
   });
 
   it("échec chez Wave : message et relance possible, sans nouvelle inscription", async () => {
@@ -174,13 +188,12 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     expect(lien).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("déjà payé (session) : paiement confirmé immédiatement et onglet refermé", async () => {
+  it("déjà payé (session) : onglet refermé et confirmation affichée aussitôt", async () => {
     creerSessionWave.mockResolvedValue({ ...SESSION, statut: "paye", wave_launch_url: null });
     const { onNext } = afficher();
     payer();
-    await waitFor(() => expect(screen.getByRole("button", { name: /terminer l'inscription/i })).toBeEnabled());
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
     expect(onglet.close).toHaveBeenCalled();
-    expect(onNext).not.toHaveBeenCalled();
   });
 
   it("Wave indisponible : message, inscription conservée et relance sans nouvel envoi", async () => {

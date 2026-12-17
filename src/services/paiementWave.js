@@ -57,6 +57,41 @@ export const dirigerVersWave = (onglet, url) => {
   }
 };
 
+// Canal entre les onglets du site (même origine, 2026-12-17). La page de retour Wave demande « verifier » pour une
+// référence (matricule ou référence de stand, déjà affichés à l'écran) ; l'onglet du formulaire de CETTE référence relit
+// le statut auprès de l'API et répond « present » : la page de retour peut alors se refermer pour ramener à cet onglet.
+// Aucun jeton ni donnée personnelle n'y circule, et un message ne vaut jamais confirmation du paiement.
+export const CANAL_PAIEMENT = "annour-paiement-wave";
+export const MESSAGE_VERIFIER = "verifier";
+export const MESSAGE_PRESENT = "present";
+
+/** Canal ouvert, ou null si le navigateur ne le connaît pas. À refermer avec close(). */
+export const ouvrirCanalPaiement = () => {
+  try {
+    return typeof BroadcastChannel === "function" ? new BroadcastChannel(CANAL_PAIEMENT) : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Page de retour : signale le paiement confirmé de `reference` ; `siFormulaireOuvert` est appelé si l'onglet du
+ * formulaire de cette référence répond. Renvoie la fonction qui referme le canal.
+ */
+export const signalerPaiementConfirme = (reference, siFormulaireOuvert) => {
+  const canal = reference ? ouvrirCanalPaiement() : null;
+  if (!canal) return () => {};
+  canal.onmessage = ({ data }) => {
+    if (data?.type === MESSAGE_PRESENT && data.reference === reference) siFormulaireOuvert?.();
+  };
+  try {
+    canal.postMessage({ type: MESSAGE_VERIFIER, reference });
+  } catch {
+    // canal indisponible : l'onglet du formulaire relit de toute façon le statut à intervalles réguliers
+  }
+  return () => canal.close();
+};
+
 export const fermerOnglet = (onglet) => {
   try {
     if (onglet && !onglet.closed) onglet.close();

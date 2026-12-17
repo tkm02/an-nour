@@ -9,6 +9,7 @@ import { EDITION, montant } from '../../edition';
 import Icone from '../Commun/Icone';
 import Telephones from '../Commun/Telephones';
 import { OPTIONS_QR } from '../../utils/recu';
+import { useReponseRetourWave } from '../../hooks/useReponseRetourWave';
 import { effacerInscription, inscriptionComplete } from '../../utils/inscription/stockage';
 import { ApercuPhoto } from '../RecensementCo/PhotoField';
 import '../../pages/RecensementCoPage.css';
@@ -54,7 +55,11 @@ const StatutPhoto = ({ photo, sexe, onReessayer }) => {
   );
 };
 
-const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = () => {} }) => {
+// onRecuTelecharge : appelé une fois le reçu produit (lève l'avertissement de sortie de RegistrationPage) ;
+// onNouvelleInscription : « Inscrire une autre personne » (par défaut : formulaire vierge, sans confirmation)
+const StepConfirmation = ({
+  data: enMemoire, photo = null, onReessayerPhoto = () => {}, onRecuTelecharge = () => {}, onNouvelleInscription,
+}) => {
   const navigate = useNavigate();
   // Inscription conservée dans l'onglet (paiement, matricule) + identité, dortoir et santé lus en mémoire
   // (la santé n'est jamais écrite dans le navigateur)
@@ -65,6 +70,8 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
 
   // QR code du matricule généré dans le navigateur (lot 7) : le matricule n'est plus envoyé à un service extérieur
   const matriculeQr = data?.matricule || data?.dormitoryInfo?.matricule;
+  // Page de retour Wave encore ouverte dans un autre onglet : elle peut se fermer et ramener ici (2026-12-17)
+  useReponseRetourWave(matriculeQr);
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [erreurPdf, setErreurPdf] = useState('');
   useEffect(() => {
@@ -92,6 +99,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
     setErreurPdf('');
     try {
       await PDFGenerator.generateRegistrationPDF(data, { photo: await lirePhoto() });
+      onRecuTelecharge();
     } catch {
       setErreurPdf("Le reçu n'a pas pu être généré. Notez votre matricule et réessayez.");
     }
@@ -185,7 +193,7 @@ const StepConfirmation = ({ data: enMemoire, photo = null, onReessayerPhoto = ()
         <button type="button" className="btn btn-primary" onClick={handleDownloadPDF}>
           Télécharger mon reçu (PDF)
         </button>
-        <button type="button" className="btn btn-secondary" onClick={handleNewRegistration}>
+        <button type="button" className="btn btn-secondary" onClick={onNouvelleInscription || handleNewRegistration}>
           Inscrire une autre personne
         </button>
         <button type="button" className="btn-text" onClick={() => navigate('/')}>

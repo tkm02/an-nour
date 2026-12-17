@@ -4,6 +4,23 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Corrigé — reçus et retour après le paiement Wave (2026-12-17)
+- Reçu d'inscription sans photo : avatar gris selon le sexe (homme, femme voilée) dans le cadre photo, au lieu du
+  seul texte « Photo d'identité » (fichiers `public/avatars/`, copies de ceux du back-office) ; repli sur le texte si
+  l'image ne se charge pas, chargement d'image limité à 8 s.
+- Après le paiement, l'onglet de l'inscription passe seul à « Inscription confirmée » et au téléchargement du reçu ;
+  le bouton « Terminer l'inscription » disparaît. Même chose pour les stands (« Envoyer ma demande » retiré).
+- Page de retour Wave (nouvel onglet) : elle prévient l'onglet du formulaire de la même référence (BroadcastChannel,
+  sans jeton ni donnée personnelle) et se ferme s'il répond, ce qui ramène à cet onglet ; sinon elle reste ouverte
+  avec ses consignes.
+- Avertissement avant de quitter sans avoir téléchargé le reçu (écran « Inscription confirmée », écran final des
+  stands, page de retour Wave d'un stand) : message du navigateur à la fermeture ou au rechargement de l'onglet,
+  fenêtre « Quitter sans votre reçu ? » (matricule ou référence rappelés) pour les liens du site, le bouton Précédent,
+  « Inscrire une autre personne » et « Faire une autre demande ». Hook commun `hooks/useAvertissementSortie.js`.
+### Ajouté — reçu de paiement des stands (2026-12-17)
+- Reçu PDF (référence, entreprise, offre, montant, exposants ou stands attribués, statut de la demande) depuis
+  l'écran final du formulaire et depuis la page de retour Wave (`GET /stands/paiement`, sans coordonnées).
+
 ### Modifié — formulaires à la charte, accueil inchangé (2026-12-16, à déployer après l'API)
 - Inscription, stands, paiement, recensement CO, visiteurs et avis : charte commune, logo, corrections de saisie ; page
   404 et page d'erreur en français.
