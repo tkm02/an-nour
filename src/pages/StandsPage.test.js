@@ -281,7 +281,37 @@ describe("paiement Wave à l'envoi (2026-12-14)", () => {
     await waitFor(() => expect(PDFGenerator.generateStandReceiptPDF).toHaveBeenCalledWith({
       reference: "STAND-TEST26-ABC234", entreprise: "Délices Fictifs", offre: "Grand stand", montant: 25000,
       statut: "en_attente", exposants: ["Kone Awa Fictive", "Kone Mariam Fictive"],
-    }));
+    }, { logo: null }));
+  });
+
+  // Logo choisi puis passage au règlement et paiement (2026-12-17 : logo imprimé sur le reçu s'il a été transmis)
+  const payerAvecLogo = async () => {
+    await afficher();
+    remplirFiche();
+    choisirLogo();
+    await screen.findByText(/Logo prêt/);
+    cliquer("Continuer");
+    await screen.findByRole("heading", { name: "Règlement et envoi" });
+    await accepterPayerEtEnvoyer();
+    cliquer("Télécharger le reçu de paiement (PDF)");
+  };
+
+  test("logo transmis : imprimé sur le reçu (fichier compressé lu localement)", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    service.envoyerLogoStand.mockResolvedValue({ reference: REPONSE.reference });
+    await payerAvecLogo();
+    await waitFor(() => expect(PDFGenerator.generateStandReceiptPDF).toHaveBeenCalled());
+    const [, options] = PDFGenerator.generateStandReceiptPDF.mock.calls[0];
+    expect(options.logo).toMatch(/^data:image\/jpeg;base64,/);
+    expect(service.envoyerLogoStand).toHaveBeenCalledTimes(1); // aucun nouvel envoi pour le reçu
+  });
+
+  test("logo non transmis (envoi refusé) : reçu sans logo", async () => {
+    service.envoyerDemandeStand.mockResolvedValue(REPONSE);
+    service.envoyerLogoStand.mockRejectedValue(new ErreurApi(400, { detail: "Délai dépassé (fictif)" }));
+    await payerAvecLogo();
+    await waitFor(() => expect(PDFGenerator.generateStandReceiptPDF).toHaveBeenCalledWith(
+      expect.objectContaining({ reference: "STAND-TEST26-ABC234" }), { logo: null }));
   });
 
   test("reçu impossible à produire : message, la demande reste affichée", async () => {
