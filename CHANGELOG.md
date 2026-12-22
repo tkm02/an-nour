@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — consentement du recensement CO, version 2 (2026-12-22, dette B-52 de l'API)
+- « En savoir plus sur l'utilisation de vos données » affiche le texte de la version renvoyée par l'API :
+  `2026-11-co-v2` (accès aux données de santé de la commission Santé et de l'administration, conservation jusqu'à la
+  clôture de l'édition suivante) ou, tant que l'API n'est pas mise à jour, le texte `2026-11-co-v1`. L'ordre de
+  déploiement du site et de l'API est donc indifférent.
+
 ### Ajouté — logo de l'exposant sur le reçu de stand (2026-12-17)
 - Reçu de paiement produit depuis le formulaire : le logo envoyé avec la demande est imprimé en entier dans un cadre à
   droite (nom de l'entreprise resserré). Sans logo, ou si son envoi a échoué, reçu inchangé. La page de retour Wave
