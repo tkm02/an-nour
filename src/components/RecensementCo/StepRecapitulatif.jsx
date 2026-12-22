@@ -81,31 +81,47 @@ export const RecapitulatifFiche = ({ valeurs, qualites, qualitesParCommission = 
   );
 };
 
-// Texte d'information et de consentement validé le 2026-11-27 (version 2026-11-co-v1 enregistrée par l'API).
-// Toute modification du texte affiché impose une nouvelle CONSENTEMENT_VERSION côté API (recensement_co.py).
-// Ne pas compléter la durée de conservation ni le nom du responsable sans décision écrite de l'administration.
-const InformationDonnees = ({ version }) => (
-  <details className="rco-details">
-    <summary>En savoir plus sur l'utilisation de vos données</summary>
-    <ul>
-      <li>
-        Finalités : organisation de l'édition du séminaire, création éventuelle d'un compte d'accès au back-office pour
-        votre commission, et photo de badge.
-      </li>
-      <li>L'accès aux données de santé est limité à la commission Santé.</li>
-      <li>
-        Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression auprès de l'administration du
-        séminaire.
-      </li>
-      <li>Durée de conservation : précisée par l'administration du séminaire.</li>
-      <li>
-        Traitement réalisé conformément à la loi ivoirienne n°2013-450 relative à la protection des
-        données à caractère personnel.
-      </li>
-    </ul>
-    {version && <p className="rco-aide">Version du texte : {version}</p>}
-  </details>
-);
+// Texte d'information et de consentement affiché selon la version renvoyée par l'API (`consentement_version`, enregistrée
+// avec la fiche) : toute modification du texte impose une nouvelle CONSENTEMENT_VERSION côté API (recensement_co.py).
+// - 2026-11-co-v1 : texte validé le 2026-11-27 (fiches envoyées avant le lot 4 de la dette, valable pour 2026) ;
+// - 2026-11-co-v2 : texte validé le 2026-12-22 (B-52 : accès Santé et administration, conservation précisée).
+// Ne pas compléter le nom du responsable sans décision écrite de l'administration.
+export const VERSION_CONSENTEMENT_V1 = "2026-11-co-v1";
+
+const TEXTE_SANTE = {
+  v1: "L'accès aux données de santé est limité à la commission Santé.",
+  v2: "L'accès aux données de santé est limité à la commission Santé et à l'administration du séminaire.",
+};
+const TEXTE_CONSERVATION = {
+  v1: "Durée de conservation : précisée par l'administration du séminaire.",
+  v2: "Durée de conservation : jusqu'à la clôture de l'édition suivante du séminaire.",
+};
+
+export const InformationDonnees = ({ version }) => {
+  const texte = version === VERSION_CONSENTEMENT_V1 ? "v1" : "v2";
+  return (
+    <details className="rco-details">
+      <summary>En savoir plus sur l'utilisation de vos données</summary>
+      <ul>
+        <li>
+          Finalités : organisation de l'édition du séminaire, création éventuelle d'un compte d'accès au back-office pour
+          votre commission, et photo de badge.
+        </li>
+        <li>{TEXTE_SANTE[texte]}</li>
+        <li>
+          Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression auprès de l'administration du
+          séminaire.
+        </li>
+        <li>{TEXTE_CONSERVATION[texte]}</li>
+        <li>
+          Traitement réalisé conformément à la loi ivoirienne n°2013-450 relative à la protection des
+          données à caractère personnel.
+        </li>
+      </ul>
+      {version && <p className="rco-aide">Version du texte : {version}</p>}
+    </details>
+  );
+};
 
 const StepRecapitulatif = ({
   valeurs,
