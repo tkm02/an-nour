@@ -3,7 +3,7 @@
 ## 1. Existant
 | Type | Outil | Où | État |
 |---|---|---|---|
-| Unitaires / composants | Jest + Testing Library (via `react-scripts test`) | `src/**/*.test.js` | suite exécutable (P-01) : fumée du routage (`src/App.test.js`), configuration (`src/config.test.js`), erreurs d'API (`src/utils/apiErrors.test.js`), étapes Paiement et Dortoir, page Avis (`*.test.js` à côté des composants) |
+| Unitaires / composants | Jest + Testing Library (via `react-scripts test`) | `src/**/*.test.js` | suite exécutable (P-01) : fumée du routage (`src/App.test.js`), configuration (`src/config.test.js`), erreurs d'API (`src/utils/apiErrors.test.js`), chacune des étapes de l'inscription, enchaînement des étapes (`src/pages/RegistrationPage.parcours.test.js` : Pépinière, dortoir, données transmises au paiement, confirmation ; P-05), page Avis (`*.test.js` à côté des composants). 2026-12-22 : 50 suites, 447 tests |
 | Lint | ESLint `react-app` (exécuté par `npm run build`) | — | 0 avertissement |
 | Build | `react-scripts build` | — | OK |
 | CI | `frontend-ci-cd.yml` : `npm test -- --watchAll=false` | — | bloquant (déploiement conditionné) |

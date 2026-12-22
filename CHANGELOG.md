@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Tests — dette technique, lot 5 (2026-12-22)
+- Caractérisation de l'enchaînement des étapes de l'inscription (`RegistrationPage.parcours.test.js`) : dortoir
+  Pépinière attribué selon le sexe (5 à 11 ans, étape Dortoir sautée), étape Dortoir à partir de 12 ans, retours en
+  arrière, données et consentement santé transmis au paiement, confirmation avec le montant payé (P-05).
+
 ### Modifié — consentement du recensement CO, version 2 (2026-12-22, dette B-52 de l'API)
 - « En savoir plus sur l'utilisation de vos données » affiche le texte de la version renvoyée par l'API :
   `2026-11-co-v2` (accès aux données de santé de la commission Santé et de l'administration, conservation jusqu'à la
