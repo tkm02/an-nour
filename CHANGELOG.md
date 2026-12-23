@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — inscription retrouvée au lieu d'un doublon (2026-12-23)
+- Étape Paiement : quand l'API reprend l'inscription en attente du même séminariste (formulaire recommencé avant le
+  paiement, réponse `reprise: true`), le message annonce « Nous avons retrouvé votre inscription en cours » avec le
+  même matricule, au lieu d'une nouvelle inscription. Contrat : dépôt Backend, `docs/features/doublons-inscriptions.md`.
+  **Mise en production : après l'API** (sans l'API, le site fonctionne comme avant).
+
 ### Tests — dette technique, lot 5 (2026-12-22)
 - Caractérisation de l'enchaînement des étapes de l'inscription (`RegistrationPage.parcours.test.js`) : dortoir
   Pépinière attribué selon le sexe (5 à 11 ans, étape Dortoir sautée), étape Dortoir à partir de 12 ans, retours en
