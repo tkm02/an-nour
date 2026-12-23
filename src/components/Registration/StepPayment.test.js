@@ -108,6 +108,24 @@ describe("StepPayment — paiement Wave uniquement (2026-12-14)", () => {
     expect(screen.queryByText(/expirera/)).not.toBeInTheDocument();
   });
 
+  it("inscription retrouvée et reprise par l'API : message dédié, même matricule (doublons, 2026-12-23)", async () => {
+    axios.post.mockResolvedValue({ data: { ...INSCRIPTION, reprise: true } });
+    afficher();
+    payer();
+    expect(await screen.findByText(/Nous avons retrouvé votre inscription en cours/)).toBeInTheDocument();
+    expect(screen.getByText("AN26-TEST-001")).toBeInTheDocument();
+    expect(screen.queryByText(/Ne recommencez pas le formulaire/)).not.toBeInTheDocument();
+    expect(creerSessionWave).toHaveBeenCalledWith(JETON_PAIEMENT);
+  });
+
+  it("nouvelle inscription : pas de message de reprise", async () => {
+    afficher();
+    payer();
+    await screen.findByText(/En attente de la confirmation de Wave/);
+    expect(screen.queryByText(/Nous avons retrouvé/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Ne recommencez pas le formulaire/)).toBeInTheDocument();
+  });
+
   it("date limite : l'inscription expirera et la place sera libérée", async () => {
     axios.post.mockResolvedValue({ data: { ...INSCRIPTION, paiement_limite_at: "2026-12-20T14:05:00" } });
     afficher();

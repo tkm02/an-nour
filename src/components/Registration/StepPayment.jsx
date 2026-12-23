@@ -48,6 +48,8 @@ const StepPayment = ({
   const [matricule, setMatricule] = useState(null);
   // Date après laquelle l'inscription impayée expire (null : l'API n'applique pas cette règle)
   const [limite, setLimite] = useState("");
+  // Inscription en attente du même séminariste retrouvée et reprise par l'API (doublons, 2026-12-23)
+  const [reprise, setReprise] = useState(false);
   const termine = useRef(false);
 
   const montantAffiche = paiement.montantPaye ?? session?.montant ?? montant;
@@ -101,6 +103,7 @@ const StepPayment = ({
         .catch(() => {});
     }
     setMatricule(creee.matricule);
+    setReprise(creee.reprise === true);
     setLimite(formaterLimite(creee.paiement_limite_at));
     return creee.jeton_paiement;
   };
@@ -234,8 +237,18 @@ const StepPayment = ({
 
             {matricule && (
               <p className="wave-matricule">
-                Inscription enregistrée sous le matricule <strong>{matricule}</strong> : elle sera confirmée à
-                réception du paiement. Ne recommencez pas le formulaire.
+                {reprise ? (
+                  <>
+                    Nous avons retrouvé votre inscription en cours, enregistrée sous le matricule{" "}
+                    <strong>{matricule}</strong> : elle a été mise à jour avec ces informations et sera confirmée à
+                    réception du paiement.
+                  </>
+                ) : (
+                  <>
+                    Inscription enregistrée sous le matricule <strong>{matricule}</strong> : elle sera confirmée à
+                    réception du paiement. Ne recommencez pas le formulaire.
+                  </>
+                )}
                 {limite && (
                   <> Sans paiement avant le <strong>{limite}</strong>, elle expirera et votre place de dortoir sera
                   libérée.</>
